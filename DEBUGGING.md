@@ -203,10 +203,13 @@ goose-dap does not use this copy: it loads its own.
 The session tests run only when they find what they need, and print why when
 they skip:
 
+With `SNAP` an unpacked goose-debugger package (for instance
+`~/Dev/Goose/goose-debugger.git/dist/goose-debug-v0.3.0-1838de45-macos-arm64`):
+
 ```
 ./gradlew test \
-  -PgooseDebugCompiler=$HOME/Dev/Goose/goose.git/build-debug/goose-debug \
-  -PgooseDap=$HOME/Dev/Goose/goose-debugger.git/dap/goose-dap \
+  -PgooseDebugCompiler=$SNAP/bin/goose-debug \
+  -PgooseDap=$SNAP/bin/goose-dap \
   -PlldbDap=/Library/Developer/CommandLineTools/usr/bin/lldb-dap   # optional; found by default
 ```
 
@@ -226,10 +229,11 @@ page.
    sandbox.
 2. Open a directory with Goose programs, for instance
    `~/Dev/Goose/goose-debugger.git/tests`.
-3. In **Settings | Languages & Frameworks | Goose**, set the compiler to
-   `~/Dev/Goose/goose.git/build-debug/goose-debug`. Leave the debug adapter on
-   *Auto* and check what the line under **Adapter path** says. Then set the
-   path to `~/Dev/Goose/goose-debugger.git/dap/goose-dap` and check again.
+3. In **Settings | Languages & Frameworks | Goose**, set the compiler to the
+   package's `bin/goose-debug` and leave the standard library empty. Leave
+   the debug adapter on *Auto* and check what the line under **Adapter
+   path** says. Then set the path to the package's `bin/goose-dap` and check
+   again.
 4. Open `area.goose` and click the gutter at line 9
    (`total = total + area(i, 2);`).
 5. Right-click in the editor and choose **Debug 'area.goose'**. The session

@@ -75,8 +75,8 @@ public final class GooseDebugBuilder {
         if (!supportsDebugInfo(compiler)) {
             throw fail(project, "This Goose compiler cannot build for debugging",
                     compiler + " has no " + GooseDebugBuild.DEBUG_FLAG + " (goose build " + GooseDebugBuild.DEBUG_INFO_OPTION
-                            + "). Debugging needs a compiler with the debugger patches (for instance goose.git's "
-                            + "build-debug/goose-debug); set it in Settings | Languages &amp; Frameworks | Goose.", true);
+                            + "). Debugging needs a compiler with the debugger patches (for instance bin/goose-debug in "
+                            + "goose-debugger's release package); set it in Settings | Languages &amp; Frameworks | Goose.", true);
         }
         Path output = configuration.debugExecutable();
         try {
