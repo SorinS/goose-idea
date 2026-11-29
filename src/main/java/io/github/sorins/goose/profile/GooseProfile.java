@@ -33,9 +33,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Profile's run: {@code goose-pprof record -goose <compiler> -o <stem>.gsprof
- * file.goose -- args}, in the configuration's working directory and
- * environment. goose-pprof builds the program with its sampler, runs it,
+ * Profile's run: {@code goose-pprof record -o <stem>.gsprof file.goose -- args},
+ * in the configuration's working directory and environment, with the
+ * plugin's compiler as {@code $GOOSE} (which every goose-pprof reads; its
+ * {@code -goose} flag came in 0.1.1). goose-pprof builds the program with its sampler, runs it,
  * writes the profile beside the source and prints its top functions, which
  * {@link GooseProfileFilter} links to their definitions. When it ends, a
  * notification offers the call tree and a flame graph.
@@ -81,7 +82,7 @@ public final class GooseProfile {
         if (profiler == null) throw new ExecutionException(NOT_FOUND);
         Path compiler = settings.compiler(project);
         if (compiler == null) throw new ExecutionException("Goose compiler not found; set it in Settings | Languages & Frameworks | Goose");
-        List<String> args = new ArrayList<>(List.of("record", "-goose", compiler.toString(), "-o", profile.toString(),
+        List<String> args = new ArrayList<>(List.of("record", "-o", profile.toString(),
                 configuration.programFile().toString()));
         List<String> programArgs = configuration.programArguments();
         if (!programArgs.isEmpty()) {
@@ -94,6 +95,7 @@ public final class GooseProfile {
                 .withCharset(StandardCharsets.UTF_8)
                 .withWorkDirectory(configuration.workingDirectory().toFile());
         commandLine.withEnvironment(configuration.environment());
+        commandLine.withEnvironment("GOOSE", compiler.toString());
         // goose-pprof's build takes no --stdlib; the compiler reads GOOSE_STDLIB.
         Path stdlib = settings.stdlib(project);
         if (stdlib != null) commandLine.withEnvironment("GOOSE_STDLIB", stdlib.toString());
