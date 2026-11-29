@@ -126,7 +126,9 @@ Running and building:
   tab, so the Run button and the ▶ above `main` work for every program.
 - A **Goose** run configuration type, with the same five actions, the program
   file, its arguments and a working directory. Right-click a `.goose` file
-  (or Ctrl+Shift+R / Ctrl+Shift+F10 in it) for **Run 'file.goose'**.
+  (or Ctrl+Shift+R / Ctrl+Shift+F10 in it) for **Run 'file.goose'**; on a
+  program (a file with `fn main`) **Build 'file.goose'** is beside it, and the
+  Project view's **Goose** submenu has all five actions for that file.
 - In the Run window, `file:line: error: ...` lines from the compiler link to
   the source.
 

@@ -89,6 +89,12 @@
       <reference ref="Goose.Check"/>
       <add-to-group group-id="EditorPopupMenu" anchor="last"/>
     </group>
+    <action id="Goose.BuildFile" class="io.github.sorins.goose.actions.GooseBuildFileAction"
+            text="Build" description="Build the Goose program's executable beside its source (goose build)"
+            icon="AllIcons.Actions.Compile">
+      <!-- With Run and Debug, in the Project view's and the editor's menus. -->
+      <add-to-group group-id="RunContextGroupInner" anchor="last"/>
+    </action>
     <group id="Goose.ProjectViewActions" class="io.github.sorins.goose.actions.GooseProjectViewGroup"
            text="Goose" popup="true" icon="/icons/goose.svg">
       <reference ref="Goose.Run"/>
@@ -96,7 +102,7 @@
       <reference ref="Goose.Check"/>
       <reference ref="Goose.Build"/>
       <reference ref="Goose.GenerateC"/>
-      <add-to-group group-id="ProjectViewPopupMenu" anchor="after" relative-to-action="RunContextGroup"/>
+      <add-to-group group-id="ProjectViewPopupMenuRunGroup" anchor="last"/>
     </group>
   </actions>
 </idea-plugin>

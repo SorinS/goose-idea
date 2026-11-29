@@ -50,7 +50,7 @@ public class GooseRunProcessHandlerTest extends BasePlatformTestCase {
     @Override
     protected void setUp() throws Exception {
         super.setUp();
-        dir = com.intellij.openapi.util.io.FileUtil.createTempDirectory("goose-run", null).toPath();
+        dir = java.nio.file.Files.createTempDirectory("goose-run");
     }
 
     @Override

@@ -21,6 +21,14 @@ public class GooseLspClientTest extends BasePlatformTestCase {
             System.err.println("GooseLspClientTest skipped: no goose compiler found");
             return;
         }
+        // The server runs in the project directory. The light project shared by
+        // the tests lives in the first test's temporary directory, which may be
+        // gone by now.
+        try {
+            java.nio.file.Files.createDirectories(java.nio.file.Path.of(getProject().getBasePath()));
+        } catch (java.io.IOException e) {
+            throw new RuntimeException(e);
+        }
         LspClientManager manager = LspClientManager.getInstance(getProject());
         manager.ensureClientStarted(GooseLspIntegrationProvider.class, new GooseLspClientDescriptor(getProject()));
         try {
