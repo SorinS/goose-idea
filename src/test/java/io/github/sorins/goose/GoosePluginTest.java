@@ -1,8 +1,15 @@
 package io.github.sorins.goose;
 
+import com.intellij.execution.ExecutorRegistry;
+import com.intellij.execution.RunManager;
+import com.intellij.execution.runners.ProgramRunner;
 import com.intellij.openapi.extensions.ExtensionPointName;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import io.github.sorins.goose.profile.GooseProfileExecutor;
+import io.github.sorins.goose.profile.GooseProfileRunner;
+import io.github.sorins.goose.run.GooseConfigurationType;
 import io.github.sorins.goose.run.GooseConsoleFilter;
+import io.github.sorins.goose.run.GooseRunConfiguration;
 import io.github.sorins.goose.settings.GooseConfigurable;
 import io.github.sorins.goose.settings.GooseSettings;
 import org.jetbrains.plugins.textmate.TextMateService;
@@ -97,5 +104,15 @@ public class GoosePluginTest extends BasePlatformTestCase {
         assertTrue(GooseConsoleFilter.LINE.matcher("src/main.goose:12: error: unknown name x").matches());
         assertTrue(GooseConsoleFilter.LINE.matcher("/a/b.goose:3: warning: unused").matches());
         assertFalse(GooseConsoleFilter.LINE.matcher("hello world").matches());
+    }
+
+    /** Profile is registered, and runs a Goose program run but not Check, Build or Generate C. */
+    public void testProfileRunsProgramRunsAlone() {
+        assertNotNull(ExecutorRegistry.getInstance().getExecutorById(GooseProfileExecutor.ID));
+        GooseRunConfiguration c = (GooseRunConfiguration) RunManager.getInstance(getProject())
+                .createConfiguration("profiled", GooseConfigurationType.getInstance().factory()).getConfiguration();
+        assertTrue(ProgramRunner.getRunner(GooseProfileExecutor.ID, c) instanceof GooseProfileRunner);
+        c.getOptions().setAction(GooseCompiler.Action.BUILD);
+        assertNull(ProgramRunner.getRunner(GooseProfileExecutor.ID, c));
     }
 }

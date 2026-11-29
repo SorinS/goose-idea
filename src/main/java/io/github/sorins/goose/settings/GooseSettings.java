@@ -12,6 +12,7 @@ import com.intellij.execution.configurations.GeneralCommandLine;
 import com.intellij.execution.process.ProcessOutput;
 import com.intellij.execution.util.ExecUtil;
 import io.github.sorins.goose.GooseCompiler;
+import io.github.sorins.goose.GooseProfiler;
 import io.github.sorins.goose.debug.GooseDebugAdapter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -49,6 +50,8 @@ public final class GooseSettings implements PersistentStateComponent<GooseSettin
         public String debugAdapterPath = "";
         /** Stop the debugger where a Goose runtime error (assert, bounds, overflow) aborts. */
         public boolean stopOnRuntimeErrors = true;
+        /** goose-pprof, the profiler Profile runs, or a command on PATH. Empty searches for it. */
+        public String profilerPath = "";
     }
 
     private State state = new State();
@@ -76,6 +79,11 @@ public final class GooseSettings implements PersistentStateComponent<GooseSettin
     /** The compiler these settings find, or null. */
     public @Nullable Path compiler(@NotNull Project project) {
         return GooseCompiler.find(state.compilerPath, projectDir(project));
+    }
+
+    /** The goose-pprof these settings find, or null. */
+    public @Nullable Path profiler(@NotNull Project project) {
+        return GooseProfiler.find(state.profilerPath, projectDir(project), compiler(project));
     }
 
     /** The configured standard library as an absolute path, or null. */
