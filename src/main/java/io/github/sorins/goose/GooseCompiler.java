@@ -18,7 +18,8 @@ public final class GooseCompiler {
 
     /** The actions a run configuration can take, as the VS Code extension's tasks. */
     public enum Action {
-        RUN("Run with JIT"), CHECK("Check Program"), BUILD("Build Executable"), GENERATE_C("Generate C");
+        RUN("Run with JIT"), BUILD_RUN("Build and Run"), CHECK("Check Program"), BUILD("Build Executable"),
+        GENERATE_C("Generate C");
 
         public final String title;
 
@@ -132,6 +133,29 @@ public final class GooseCompiler {
             args.add(stdlib.toString());
         }
         return args;
+    }
+
+    /** Build and Run's build: {@code build [--stdlib dir] -o output file}. */
+    public static List<String> buildArguments(Path stdlib, Path file, Path output) {
+        List<String> args = new ArrayList<>(List.of("build"));
+        if (stdlib != null) {
+            args.add("--stdlib");
+            args.add(stdlib.toString());
+        }
+        args.add("-o");
+        args.add(output.toString());
+        args.add(file.toString());
+        return args;
+    }
+
+    /**
+     * What goose says when the JIT is given a program with threads, which
+     * TinyCC cannot run in memory: Run with JIT then builds and runs it.
+     */
+    public static final String JIT_NO_THREADS = "JIT mode does not support threads";
+
+    public static boolean isJitThreadLimit(String output) {
+        return output != null && output.contains(JIT_NO_THREADS);
     }
 
     /** The C file Generate C writes when none is given: the source with .c for .goose. */

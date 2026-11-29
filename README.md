@@ -116,11 +116,15 @@ configuration and snippets):
 Running and building:
 
 - **Tools | Goose** (and the editor's context menu): **Run with JIT**
-  (`goose --jit file.goose`), **Check Program** (`goose check`), **Build
-  Executable** (`goose build`) and **Generate C** (`goose -o file.c`). They
-  act on the first entry file when one is set, else on the current file, and
-  save open files first.
-- A **Goose** run configuration type, with the same four actions, the program
+  (`goose --jit file.goose`), **Build and Run** (`goose build` into the IDE's
+  system directory, then the executable), **Check Program** (`goose check`),
+  **Build Executable** (`goose build`, beside the source) and **Generate C**
+  (`goose -o file.c`). They act on the first entry file when one is set, else
+  on the current file, and save open files first.
+- goose's JIT cannot run a program that starts threads (`thread_spawn`):
+  Run with JIT then says so and builds and runs it instead, in the same Run
+  tab, so the Run button and the ▶ above `main` work for every program.
+- A **Goose** run configuration type, with the same five actions, the program
   file, its arguments and a working directory. Right-click a `.goose` file
   (or Ctrl+Shift+R / Ctrl+Shift+F10 in it) for **Run 'file.goose'**.
 - In the Run window, `file:line: error: ...` lines from the compiler link to

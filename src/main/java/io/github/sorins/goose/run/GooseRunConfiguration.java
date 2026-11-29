@@ -35,6 +35,9 @@ import java.util.Map;
 
 /**
  * {@code goose [check|build] [--stdlib dir] [--jit | -o file.c] file.goose [-- args]}.
+ * Build and Run builds an executable in the IDE's system directory and runs
+ * it; Run with JIT does that too when goose's JIT cannot run the program
+ * (threads), see {@link GooseRunProcessHandler}.
  * Debug (a Run with JIT configuration under the Debug executor) builds with
  * {@code goose build -g} and runs the executable under the debug adapter;
  * see {@link io.github.sorins.goose.debug.GooseDebugAdapterDescriptor}.
@@ -124,7 +127,38 @@ public final class GooseRunConfiguration extends LocatableConfigurationBase<Goos
 
     /** Whether Debug applies: a program run (not Check, Build or Generate C). */
     public boolean isDebuggable() {
-        return getOptions().getAction() == GooseCompiler.Action.RUN;
+        GooseCompiler.Action action = getOptions().getAction();
+        return action == GooseCompiler.Action.RUN || action == GooseCompiler.Action.BUILD_RUN;
+    }
+
+    /** The executable Build and Run builds and runs, in the IDE's system directory. */
+    public @NotNull Path runExecutable() {
+        Path dir = Path.of(PathManager.getSystemPath(), "goose", "run", getProject().getLocationHash());
+        return GooseDebugBuild.outputPath(dir, programFile(), GooseCompiler.isWindows());
+    }
+
+    /** {@code goose build [--stdlib dir] -o runExecutable() file}, run in the working directory. */
+    public @NotNull GeneralCommandLine buildCommandLine() throws ExecutionException {
+        Project project = getProject();
+        GooseSettings settings = GooseSettings.getInstance(project);
+        Path compiler = settings.compiler(project);
+        if (compiler == null) throw new ExecutionException("Goose compiler not found; set it in Settings | Languages & Frameworks | Goose");
+        return new GeneralCommandLine(compiler.toString())
+                .withParameters(GooseCompiler.buildArguments(settings.stdlib(project), programFile(), runExecutable()))
+                .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
+                .withCharset(StandardCharsets.UTF_8)
+                .withWorkDirectory(workingDirectory().toFile());
+    }
+
+    /** The built executable with the program's arguments, environment and working directory. */
+    public @NotNull GeneralCommandLine programCommandLine() {
+        GeneralCommandLine commandLine = new GeneralCommandLine(runExecutable().toString())
+                .withParameters(programArguments())
+                .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
+                .withCharset(StandardCharsets.UTF_8)
+                .withWorkDirectory(workingDirectory().toFile());
+        commandLine.withEnvironment(environment());
+        return commandLine;
     }
 
     /** The executable Debug builds and runs, in the IDE's system directory. */
@@ -156,15 +190,34 @@ public final class GooseRunConfiguration extends LocatableConfigurationBase<Goos
             return (exec, runner) -> null;
         }
         if (GooseProfileExecutor.ID.equals(executor.getId())) return GooseProfile.state(this, environment);
+        GooseCompiler.Action action = getOptions().getAction();
         CommandLineState state = new CommandLineState(environment) {
             @Override
             protected @NotNull ProcessHandler startProcess() throws ExecutionException {
-                KillableColoredProcessHandler handler = new KillableColoredProcessHandler(commandLine());
+                ProcessHandler handler = isDebuggable()
+                        ? new GooseRunProcessHandler(runSteps(), action == GooseCompiler.Action.RUN)
+                        : new KillableColoredProcessHandler(commandLine());
                 ProcessTerminatedListener.attach(handler);
                 return handler;
             }
         };
         state.addConsoleFilters(new GooseConsoleFilter(getProject()));
         return state;
+    }
+
+    private GooseRunProcessHandler.Steps runSteps() {
+        return new GooseRunProcessHandler.Steps() {
+            @Override
+            public GeneralCommandLine jit() throws ExecutionException { return commandLine(); }
+
+            @Override
+            public GeneralCommandLine build() throws ExecutionException { return buildCommandLine(); }
+
+            @Override
+            public GeneralCommandLine program() { return programCommandLine(); }
+
+            @Override
+            public Path executable() { return runExecutable(); }
+        };
     }
 }

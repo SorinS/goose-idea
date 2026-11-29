@@ -130,7 +130,11 @@ Running and building, from **Tools | Goose** or the editor's right-click
 menu:
 
 - **Run with JIT**: output in the Run window. Compiler errors there
-  (`file:line: error: ...`) are links to the source.
+  (`file:line: error: ...`) are links to the source. A program that starts
+  threads, which the JIT cannot run, is built and run instead.
+- **Build and Run**: `goose build` with the C compiler, then the
+  executable, output in the Run window. The executable is kept in the IDE's
+  system directory, not next to the source.
 - **Check Program**: parse and typecheck only.
 - **Build Executable**: an executable next to the source.
 - **Generate C**: `file.c` next to the source.

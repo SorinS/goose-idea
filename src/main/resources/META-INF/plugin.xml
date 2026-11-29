@@ -70,7 +70,9 @@
     <group id="Goose.Actions" text="Goose" popup="true" icon="/icons/goose.svg">
       <add-to-group group-id="ToolsMenu" anchor="last"/>
       <action id="Goose.Run" class="io.github.sorins.goose.actions.GooseAction$Run"
-              text="Run with JIT" description="Compile and run the Goose program with the JIT (goose run)"/>
+              text="Run with JIT" description="Compile and run the Goose program with the JIT (goose run); a program with threads is built and run instead"/>
+      <action id="Goose.BuildRun" class="io.github.sorins.goose.actions.GooseAction$BuildRun"
+              text="Build and Run" description="Build an executable with the C compiler (goose build) and run it"/>
       <action id="Goose.Check" class="io.github.sorins.goose.actions.GooseAction$Check"
               text="Check Program" description="Parse and typecheck the Goose program (goose check)"/>
       <action id="Goose.Build" class="io.github.sorins.goose.actions.GooseAction$Build"
@@ -83,6 +85,7 @@
     </group>
     <group id="Goose.EditorActions">
       <reference ref="Goose.Run"/>
+      <reference ref="Goose.BuildRun"/>
       <reference ref="Goose.Check"/>
       <add-to-group group-id="EditorPopupMenu" anchor="last"/>
     </group>

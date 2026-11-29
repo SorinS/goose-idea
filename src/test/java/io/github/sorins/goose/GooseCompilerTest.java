@@ -98,6 +98,18 @@ public class GooseCompilerTest {
                 GooseCompiler.actionArguments(GooseCompiler.Action.BUILD, null, file, null, List.of()));
         assertEquals(List.of("-o", "/p/main.c", "/p/main.goose"),
                 GooseCompiler.actionArguments(GooseCompiler.Action.GENERATE_C, null, file, null, List.of()));
+        assertEquals(List.of("build", "--stdlib", "/s", "-o", "/out/main", "/p/main.goose"),
+                GooseCompiler.buildArguments(stdlib, file, Path.of("/out/main")));
+        assertEquals(List.of("build", "-o", "/out/main.exe", "/p/main.goose"),
+                GooseCompiler.buildArguments(null, file, Path.of("/out/main.exe")));
+    }
+
+    @Test
+    public void theJitsThreadLimitIsRecognized() {
+        assertTrue(GooseCompiler.isJitThreadLimit("JIT mode does not support threads yet (TinyCC cannot place "
+                + "thread-local storage in an in-memory run); compile with -o and a C compiler instead\n"));
+        assertFalse(GooseCompiler.isJitThreadLimit("main.goose:3: error: unknown name x\n"));
+        assertFalse(GooseCompiler.isJitThreadLimit(null));
     }
 
     @Test
@@ -117,5 +129,7 @@ public class GooseCompilerTest {
         assertEquals("Check Program handshake.goose (crypto/tls)",
                 GooseRunConfiguration.name(GooseCompiler.Action.CHECK, project.resolve("crypto/tls/handshake.goose"), project));
         assertEquals("x.goose", GooseRunConfiguration.name(GooseCompiler.Action.RUN, Path.of("/elsewhere/x.goose"), project));
+        assertEquals("Build and Run main.goose",
+                GooseRunConfiguration.name(GooseCompiler.Action.BUILD_RUN, project.resolve("main.goose"), project));
     }
 }

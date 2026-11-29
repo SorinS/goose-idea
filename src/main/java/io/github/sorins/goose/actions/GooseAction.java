@@ -49,6 +49,10 @@ public abstract class GooseAction extends DumbAwareAction {
         public Run() { super(GooseCompiler.Action.RUN); }
     }
 
+    public static final class BuildRun extends GooseAction {
+        public BuildRun() { super(GooseCompiler.Action.BUILD_RUN); }
+    }
+
     public static final class Check extends GooseAction {
         public Check() { super(GooseCompiler.Action.CHECK); }
     }
