@@ -89,5 +89,14 @@
       <reference ref="Goose.Check"/>
       <add-to-group group-id="EditorPopupMenu" anchor="last"/>
     </group>
+    <group id="Goose.ProjectViewActions" class="io.github.sorins.goose.actions.GooseProjectViewGroup"
+           text="Goose" popup="true" icon="/icons/goose.svg">
+      <reference ref="Goose.Run"/>
+      <reference ref="Goose.BuildRun"/>
+      <reference ref="Goose.Check"/>
+      <reference ref="Goose.Build"/>
+      <reference ref="Goose.GenerateC"/>
+      <add-to-group group-id="ProjectViewPopupMenu" anchor="after" relative-to-action="RunContextGroup"/>
+    </group>
   </actions>
 </idea-plugin>
