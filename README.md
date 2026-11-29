@@ -10,8 +10,9 @@ through the IDE's own Debug Adapter Protocol client and
 [goose-debugger](https://github.com/SorinS/goose-debugger)'s `goose-dap`
 ([DEBUGGING.md](DEBUGGING.md)).
 
-The plugin's version follows goose-debugger's: plugin 0.3.x goes with
-goose-debugger 0.3.x. Patch releases of either are independent.
+The plugin's version follows goose-debugger's and goose-profiler's: plugin
+0.4.x goes with goose-debugger 0.4.x and goose-pprof 0.4.x. Patch releases of
+each are independent.
 
 ## Install
 
@@ -45,9 +46,13 @@ Debugging needs, besides the plugin:
 
 - **The Goose debugger**: the goose-debug package for your platform from
   [goose-debugger's releases](https://github.com/SorinS/goose-debugger/releases)
-  (v0.3.0: macOS arm64, Linux x86-64, Windows x64). Unpack it anywhere. It
+  (v0.4.0: macOS arm64, Linux x86-64, Windows x64). Unpack it anywhere. It
   has a Goose compiler with `-g` (`bin/goose-debug`), its own standard
   library, and the debug adapter `goose-dap` beside the compiler.
+- **For profiling**: `goose-pprof` from
+  [goose-profiler's releases](https://github.com/SorinS/goose-profiler/releases)
+  (v0.4.0, the same platforms). Put its `bin/goose-pprof` in the goose-debug
+  package's `bin/`, beside the compiler, and the plugin finds it there.
 - **lldb-dap**, LLVM's debug adapter, which goose-dap drives:
   - macOS: the Xcode Command Line Tools (`xcode-select --install`);
   - Linux: LLVM 16 or newer (`lldb-dap`, `lldb-vscode` or `lldb-dap-NN`,
@@ -65,7 +70,7 @@ the package's `bin/goose-debug` (`bin\goose-debug.exe` on Windows), leave
 **Standard library** empty, and leave **Debug adapter** on *Auto*: the
 plugin finds `goose-dap` beside the compiler. The same compiler serves the
 language server, so editing and debugging see the same standard library.
-Plugin 0.3.x goes with goose-debugger 0.3.x. [DEBUGGING.md](DEBUGGING.md)
+Plugin 0.4.x goes with goose-debugger 0.4.x. [DEBUGGING.md](DEBUGGING.md)
 has the rest.
 
 To check the install, open a `.goose` file: keywords and strings are
@@ -148,7 +153,7 @@ Debugging ([DEBUGGING.md](DEBUGGING.md) has the details):
 - Without `goose-dap`, plain `lldb-dap` works too, with Goose values from the
   plugin's bundled formatters but the generated C's names.
 
-Profiling, with goose-profiler's `goose-pprof`:
+Profiling, with [goose-profiler](https://github.com/SorinS/goose-profiler)'s `goose-pprof`:
 
 - **Profile** a Goose run configuration (the Profile button beside Run and
   Debug): the plugin runs `goose-pprof record` on the program, writes

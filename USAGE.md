@@ -84,7 +84,7 @@ A plain `goose` compiler has no debugger. To debug Goose programs, you need:
 
 - **The Goose debugger**: the goose-debug package for your platform from
   [goose-debugger's releases](https://github.com/SorinS/goose-debugger/releases)
-  (v0.3.0: macOS arm64, Linux x86-64, Windows x64). Unpack it anywhere. It
+  (v0.4.0: macOS arm64, Linux x86-64, Windows x64). Unpack it anywhere. It
   has a Goose compiler with `-g` (`bin/goose-debug`), its own standard
   library, and the debug adapter `goose-dap` beside the compiler.
 - **lldb-dap**, LLVM's debug adapter, which goose-dap drives:
