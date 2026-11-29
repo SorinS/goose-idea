@@ -53,7 +53,7 @@ public final class GooseSettings implements PersistentStateComponent<GooseSettin
         /** goose-pprof, the profiler Profile runs, or a command on PATH. Empty searches for it. */
         public String profilerPath = "";
         /** Profile records with goose-pprof's -no-inline: every function seen, timings a little off. */
-        public boolean profileNoInline = false;
+        public boolean profileNoInline = true;
     }
 
     private State state = new State();
