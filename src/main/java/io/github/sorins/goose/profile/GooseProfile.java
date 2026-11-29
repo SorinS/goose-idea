@@ -83,7 +83,7 @@ public final class GooseProfile {
         Path compiler = settings.compiler(project);
         if (compiler == null) throw new ExecutionException("Goose compiler not found; set it in Settings | Languages & Frameworks | Goose");
         GeneralCommandLine commandLine = new GeneralCommandLine(profiler.toString())
-                .withParameters(recordArguments(profile, configuration.programFile(), configuration.profileNoInline(),
+                .withParameters(recordArguments(profile, configuration.programFile(), settings.getState().profileNoInline,
                         configuration.programArguments()))
                 .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
                 .withCharset(StandardCharsets.UTF_8)

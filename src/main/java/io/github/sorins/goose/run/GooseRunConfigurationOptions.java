@@ -14,7 +14,6 @@ public final class GooseRunConfigurationOptions extends LocatableRunConfiguratio
     private final StoredProperty<String> programArguments = string("").provideDelegate(this, "programArguments");
     private final StoredProperty<String> workingDirectory = string("").provideDelegate(this, "workingDirectory");
     private final StoredProperty<Map<String, String>> environment = this.<String, String>map().provideDelegate(this, "environment");
-    private final StoredProperty<Boolean> profileNoInline = property(false).provideDelegate(this, "profileNoInline");
 
     public GooseCompiler.Action getAction() {
         try {
@@ -47,11 +46,6 @@ public final class GooseRunConfigurationOptions extends LocatableRunConfiguratio
     public void setEnvironment(Map<String, String> value) {
         environment.setValue(this, value == null ? new LinkedHashMap<>() : new LinkedHashMap<>(value));
     }
-
-    /** Whether Profile records with {@code -no-inline}: every function seen, timings a little off. */
-    public boolean getProfileNoInline() { return Boolean.TRUE.equals(profileNoInline.getValue(this)); }
-
-    public void setProfileNoInline(boolean value) { profileNoInline.setValue(this, value); }
 
     private static String nonNull(String s) { return s == null ? "" : s; }
 }

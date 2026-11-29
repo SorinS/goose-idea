@@ -39,6 +39,7 @@ public final class GooseConfigurable implements Configurable {
     private TextFieldWithBrowseButton debugAdapterPath;
     private TextFieldWithBrowseButton profilerPath;
     private JBLabel foundProfiler;
+    private JBCheckBox profileNoInline;
     private JBCheckBox stopOnRuntimeErrors;
     private JBLabel foundAdapter;
 
@@ -86,6 +87,7 @@ public final class GooseConfigurable implements Configurable {
         foundProfiler = new JBLabel();
         foundProfiler.setComponentStyle(UIUtil.ComponentStyle.SMALL);
         foundProfiler.setFontColor(UIUtil.FontColor.BRIGHTER);
+        profileNoInline = new JBCheckBox("Profile without inlining (goose-pprof record -no-inline)");
 
         JPanel panel = FormBuilder.createFormBuilder()
                 .addLabeledComponent("Compiler:", compilerPath)
@@ -120,6 +122,10 @@ public final class GooseConfigurable implements Configurable {
                                 + "~/.local/bin, /opt/homebrew/bin and /usr/local/bin. Profile builds the program with "
                                 + "the compiler above and the platform's C compiler."))
                 .addComponentToRightColumn(foundProfiler)
+                .addComponent(profileNoInline)
+                .addComponentToRightColumn(comment(
+                        "Small functions that goose or the C compiler inline otherwise count in their callers. "
+                                + "With this they keep their own rows, and the timings shift a little."))
                 .addComponentFillVertically(new JPanel(), 0)
                 .getPanel();
         reset();
@@ -149,7 +155,8 @@ public final class GooseConfigurable implements Configurable {
                 || selectedKind() != GooseDebugAdapter.Kind.parse(s.debugAdapter)
                 || !Objects.equals(debugAdapterPath.getText().trim(), s.debugAdapterPath)
                 || stopOnRuntimeErrors.isSelected() != s.stopOnRuntimeErrors
-                || !Objects.equals(profilerPath.getText().trim(), s.profilerPath);
+                || !Objects.equals(profilerPath.getText().trim(), s.profilerPath)
+                || profileNoInline.isSelected() != s.profileNoInline;
     }
 
     private GooseDebugAdapter.Kind selectedKind() {
@@ -172,6 +179,7 @@ public final class GooseConfigurable implements Configurable {
         s.debugAdapterPath = debugAdapterPath.getText().trim();
         s.stopOnRuntimeErrors = stopOnRuntimeErrors.isSelected();
         s.profilerPath = profilerPath.getText().trim();
+        s.profileNoInline = profileNoInline.isSelected();
         updateFound();
         if (serverChanged) GooseLspIntegrationProvider.restart(project);
     }
@@ -188,6 +196,7 @@ public final class GooseConfigurable implements Configurable {
         debugAdapterPath.setText(s.debugAdapterPath);
         stopOnRuntimeErrors.setSelected(s.stopOnRuntimeErrors);
         profilerPath.setText(s.profilerPath);
+        profileNoInline.setSelected(s.profileNoInline);
         updateFound();
     }
 
@@ -214,5 +223,6 @@ public final class GooseConfigurable implements Configurable {
         foundAdapter = null;
         profilerPath = null;
         foundProfiler = null;
+        profileNoInline = null;
     }
 }

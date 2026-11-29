@@ -7,7 +7,6 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.ComboBox;
 import com.intellij.openapi.ui.TextFieldWithBrowseButton;
 import com.intellij.ui.SimpleListCellRenderer;
-import com.intellij.ui.components.JBCheckBox;
 import com.intellij.ui.components.JBTextField;
 import com.intellij.util.ui.FormBuilder;
 import io.github.sorins.goose.GooseCompiler;
@@ -22,7 +21,6 @@ final class GooseRunConfigurationEditor extends SettingsEditor<GooseRunConfigura
     private final JBTextField programArguments = new JBTextField();
     private final TextFieldWithBrowseButton workingDirectory = new TextFieldWithBrowseButton();
     private final EnvironmentVariablesTextFieldWithBrowseButton environment;
-    private final JBCheckBox profileNoInline = new JBCheckBox("Profile without inlining");
     private final JComponent panel;
 
     GooseRunConfigurationEditor(Project project) {
@@ -45,9 +43,6 @@ final class GooseRunConfigurationEditor extends SettingsEditor<GooseRunConfigura
                 .addTooltip("Empty uses the project directory.")
                 .addLabeledComponent("Environment variables:", environment)
                 .addTooltip("Debug (a Run with JIT configuration) builds with goose build -g and runs the executable under the debug adapter.")
-                .addComponent(profileNoInline)
-                .addTooltip("Profile records with goose-pprof record -no-inline: small functions keep their own")
-                .addTooltip("rows instead of counting in their callers, at the cost of slightly different timings.")
                 .getPanel();
     }
 
@@ -59,7 +54,6 @@ final class GooseRunConfigurationEditor extends SettingsEditor<GooseRunConfigura
         programArguments.setText(o.getProgramArguments());
         workingDirectory.setText(o.getWorkingDirectory());
         environment.setEnvs(o.getEnvironment());
-        profileNoInline.setSelected(o.getProfileNoInline());
     }
 
     @Override
@@ -71,7 +65,6 @@ final class GooseRunConfigurationEditor extends SettingsEditor<GooseRunConfigura
         o.setProgramArguments(programArguments.getText().trim());
         o.setWorkingDirectory(workingDirectory.getText().trim());
         o.setEnvironment(environment.getEnvs());
-        o.setProfileNoInline(profileNoInline.isSelected());
     }
 
     @Override
