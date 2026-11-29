@@ -142,6 +142,18 @@ Debugging ([DEBUGGING.md](DEBUGGING.md) has the details):
 - Without `goose-dap`, plain `lldb-dap` works too, with Goose values from the
   plugin's bundled formatters but the generated C's names.
 
+Profiling, with goose-profiler's `goose-pprof`:
+
+- **Profile** a Goose run configuration (the Profile button beside Run and
+  Debug): the plugin runs `goose-pprof record` on the program, writes
+  `file.gsprof` beside it and shows its top functions in the Run window,
+  each linked to its definition. A notification then offers the call tree,
+  the top functions by cumulative time and a flame graph (speedscope).
+- **Profile without inlining**, in the run configuration, records with
+  `-no-inline`. Without it, small functions that the compilers inline count
+  in their callers; with it they keep their own rows, and the timings shift
+  a little.
+
 ## Settings
 
 **Settings | Languages & Frameworks | Goose**, kept per project in
@@ -159,6 +171,7 @@ are the VS Code extension's settings:
 | Debug adapter | | *Auto* (the default) uses `goose-dap` when it finds one, else `lldb-dap`; *goose-dap* or *lldb-dap* uses that one only. |
 | Adapter path | `goose.debugAdapterPath` | The adapter's executable, or a command on `PATH`. Empty searches for it, starting beside the compiler (where goose-debugger's package has `goose-dap`). The page shows the adapter that will be used. |
 | Stop on Goose runtime errors | | On by default: the debugger stops where a failed assert or a bounds or overflow check aborts the program. |
+| Profiler | | `goose-pprof`, for Profile. Empty searches beside the compiler, then `PATH`. |
 
 Changing the compiler, standard library, entry files or the server switch
 restarts the server. The compiler and the server run with the environment

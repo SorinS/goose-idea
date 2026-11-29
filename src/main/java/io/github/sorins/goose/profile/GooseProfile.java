@@ -33,7 +33,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Profile's run: {@code goose-pprof record -o <stem>.gsprof file.goose -- args},
+ * Profile's run: {@code goose-pprof record [-no-inline] -o <stem>.gsprof file.goose -- args},
  * in the configuration's working directory and environment, with the
  * plugin's compiler as {@code $GOOSE} (which every goose-pprof reads; its
  * {@code -goose} flag came in 0.1.1). goose-pprof builds the program with its sampler, runs it,
@@ -82,15 +82,9 @@ public final class GooseProfile {
         if (profiler == null) throw new ExecutionException(NOT_FOUND);
         Path compiler = settings.compiler(project);
         if (compiler == null) throw new ExecutionException("Goose compiler not found; set it in Settings | Languages & Frameworks | Goose");
-        List<String> args = new ArrayList<>(List.of("record", "-o", profile.toString(),
-                configuration.programFile().toString()));
-        List<String> programArgs = configuration.programArguments();
-        if (!programArgs.isEmpty()) {
-            args.add("--");
-            args.addAll(programArgs);
-        }
         GeneralCommandLine commandLine = new GeneralCommandLine(profiler.toString())
-                .withParameters(args)
+                .withParameters(recordArguments(profile, configuration.programFile(), configuration.profileNoInline(),
+                        configuration.programArguments()))
                 .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
                 .withCharset(StandardCharsets.UTF_8)
                 .withWorkDirectory(configuration.workingDirectory().toFile());
@@ -100,6 +94,19 @@ public final class GooseProfile {
         Path stdlib = settings.stdlib(project);
         if (stdlib != null) commandLine.withEnvironment("GOOSE_STDLIB", stdlib.toString());
         return commandLine;
+    }
+
+    /** {@code record [-no-inline] -o profile file [-- args]}. */
+    static @NotNull List<String> recordArguments(@NotNull Path profile, @NotNull Path file, boolean noInline,
+                                                 @NotNull List<String> programArgs) {
+        List<String> args = new ArrayList<>(List.of("record"));
+        if (noInline) args.add("-no-inline");
+        args.addAll(List.of("-o", profile.toString(), file.toString()));
+        if (!programArgs.isEmpty()) {
+            args.add("--");
+            args.addAll(programArgs);
+        }
+        return args;
     }
 
     private static void written(Project project, Path profile) {

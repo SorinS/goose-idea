@@ -122,6 +122,10 @@ public final class GooseRunConfiguration extends LocatableConfigurationBase<Goos
         return getOptions().getEnvironment();
     }
 
+    public boolean profileNoInline() {
+        return getOptions().getProfileNoInline();
+    }
+
     /** Whether Debug applies: a program run (not Check, Build or Generate C). */
     public boolean isDebuggable() {
         return getOptions().getAction() == GooseCompiler.Action.RUN;

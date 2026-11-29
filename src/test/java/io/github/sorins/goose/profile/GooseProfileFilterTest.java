@@ -8,6 +8,7 @@ import org.junit.rules.TemporaryFolder;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.regex.Matcher;
 
 import static org.junit.Assert.*;
@@ -74,6 +75,16 @@ public class GooseProfileFilterTest {
                 Files::isRegularFile));
         assertEquals(beside, GooseProfiler.find(beside.toString(), null, null, "", null, false, Files::isRegularFile));
         assertNull(GooseProfiler.find("", null, null, "", null, false, Files::isRegularFile));
+    }
+
+    @Test
+    public void recordTakesNoInlineAndTheProgramsArguments() {
+        Path profile = Path.of("/p/a.gsprof");
+        Path file = Path.of("/p/a.goose");
+        assertEquals(List.of("record", "-o", "/p/a.gsprof", "/p/a.goose"),
+                GooseProfile.recordArguments(profile, file, false, List.of()));
+        assertEquals(List.of("record", "-no-inline", "-o", "/p/a.gsprof", "/p/a.goose", "--", "x", "-y"),
+                GooseProfile.recordArguments(profile, file, true, List.of("x", "-y")));
     }
 
     @Test
