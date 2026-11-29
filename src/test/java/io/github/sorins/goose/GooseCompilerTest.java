@@ -105,6 +105,15 @@ public class GooseCompilerTest {
     }
 
     @Test
+    public void onlyProgramRunsTakeOverTheToolbar() {
+        assertTrue(io.github.sorins.goose.run.GooseRunner.selects(GooseCompiler.Action.RUN));
+        assertTrue(io.github.sorins.goose.run.GooseRunner.selects(GooseCompiler.Action.BUILD_RUN));
+        assertFalse(io.github.sorins.goose.run.GooseRunner.selects(GooseCompiler.Action.BUILD));
+        assertFalse(io.github.sorins.goose.run.GooseRunner.selects(GooseCompiler.Action.CHECK));
+        assertFalse(io.github.sorins.goose.run.GooseRunner.selects(GooseCompiler.Action.GENERATE_C));
+    }
+
+    @Test
     public void theJitsThreadLimitIsRecognized() {
         assertTrue(GooseCompiler.isJitThreadLimit("JIT mode does not support threads yet (TinyCC cannot place "
                 + "thread-local storage in an in-memory run); compile with -o and a C compiler instead\n"));

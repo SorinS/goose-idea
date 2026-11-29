@@ -69,8 +69,16 @@ public final class GooseRunner {
         o.setFile(program.toString());
         o.setProgramArguments(ParametersListUtil.join(GooseSettings.getInstance(project).runArguments()));
         settings.setTemporary(true);
-        runManager.setTemporaryConfiguration(settings);
+        // A program run becomes the toolbar's configuration, as Run 'file' does;
+        // Check, Build and Generate C run without replacing it, so that the
+        // toolbar's Run still runs the program after a build.
+        if (selects(action)) runManager.setTemporaryConfiguration(settings);
         ExecutionUtil.runConfiguration(settings, DefaultRunExecutor.getRunExecutorInstance());
+    }
+
+    /** Whether running {@code action} makes it the toolbar's configuration: a program run. */
+    public static boolean selects(@NotNull GooseCompiler.Action action) {
+        return action == GooseCompiler.Action.RUN || action == GooseCompiler.Action.BUILD_RUN;
     }
 
     private static void notModule(Project project, String fileName, String module, GooseCompiler.Action action) {
