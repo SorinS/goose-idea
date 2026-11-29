@@ -108,7 +108,9 @@ public class GooseDebuggerPluginTest extends BasePlatformTestCase {
             Map<String, Object> args = launch.getArguments();
             assertEquals(run.debugExecutable().toString(), args.get("program"));
             assertEquals(List.of("one", "two words"), args.get("args"));
-            assertEquals("/work", args.get("cwd"));
+            // On Windows "/work" is on a drive the IDE picks.
+            Path cwd = Path.of((String) args.get("cwd"));
+            assertTrue(cwd.toString(), cwd.isAbsolute() && cwd.endsWith("work") && cwd.getNameCount() == 1);
             assertEquals(List.of("GOOSE_X=1"), args.get("env"));
             assertEquals(List.of(GooseDebugAdapter.importCommand(provider.lldbScript())), args.get("initCommands"));
             assertEquals(List.of("breakpoint set --name gs_abort"), args.get("preRunCommands"));
@@ -135,7 +137,7 @@ public class GooseDebuggerPluginTest extends BasePlatformTestCase {
             GooseRunConfiguration run = configuration("/x/area.goose", GooseCompiler.Action.RUN);
             GeneralCommandLine commandLine = run.debugBuildCommandLine();
             assertEquals(compiler.toString(), commandLine.getExePath());
-            assertEquals(List.of("build", "-g", "-o", run.debugExecutable().toString(), "/x/area.goose"),
+            assertEquals(List.of("build", "-g", "-o", run.debugExecutable().toString(), run.programFile().toString()),
                     commandLine.getParametersList().getList());
             assertTrue(run.debugExecutable().toString(), run.debugExecutable().startsWith(Path.of(
                     com.intellij.openapi.application.PathManager.getSystemPath(), "goose", "debug")));

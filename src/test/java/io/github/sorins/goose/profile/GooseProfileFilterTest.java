@@ -81,9 +81,9 @@ public class GooseProfileFilterTest {
     public void recordTakesNoInlineAndTheProgramsArguments() {
         Path profile = Path.of("/p/a.gsprof");
         Path file = Path.of("/p/a.goose");
-        assertEquals(List.of("record", "-o", "/p/a.gsprof", "/p/a.goose"),
+        assertEquals(List.of("record", "-o", profile.toString(), file.toString()),
                 GooseProfile.recordArguments(profile, file, false, List.of()));
-        assertEquals(List.of("record", "-no-inline", "-o", "/p/a.gsprof", "/p/a.goose", "--", "x", "-y"),
+        assertEquals(List.of("record", "-no-inline", "-o", profile.toString(), file.toString(), "--", "x", "-y"),
                 GooseProfile.recordArguments(profile, file, true, List.of("x", "-y")));
     }
 

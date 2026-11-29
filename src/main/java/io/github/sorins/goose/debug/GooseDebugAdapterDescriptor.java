@@ -96,13 +96,23 @@ public final class GooseDebugAdapterDescriptor extends DebugAdapterDescriptor<Go
         return new CommandLineDebugAdapterHandle(adapterCommandLine(adapter, configuration));
     }
 
-    /** The adapter's command line: the executable alone, speaking DAP on stdin and stdout. */
+    /**
+     * The adapter's command line: the executable alone, speaking DAP on stdin
+     * and stdout; for goose-dap, the lldb-dap it should start, when it would
+     * not find it itself ({@link GooseDebugAdapter#lldbDapForGooseDap}).
+     */
     static @NotNull GeneralCommandLine adapterCommandLine(@NotNull GooseDebugAdapter.Found adapter,
                                                           @NotNull GooseRunConfiguration configuration) {
         Path dir = configuration.workingDirectory();
-        return new GeneralCommandLine(adapter.path().toString())
+        GeneralCommandLine commandLine = new GeneralCommandLine(adapter.path().toString())
                 .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
                 .withCharset(StandardCharsets.UTF_8)
                 .withWorkDirectory(dir.toFile());
+        if (adapter.kind() == GooseDebugAdapter.Kind.GOOSE_DAP) {
+            Path lldbDap = GooseDebugAdapter.lldbDapForGooseDap(System.getenv("PATH"), GooseDebugAdapter.Os.current(),
+                    System::getenv, GooseDebugAdapter::isExecutableFile);
+            if (lldbDap != null) commandLine.withEnvironment("GOOSE_DAP_LLDB_DAP", lldbDap.toString());
+        }
+        return commandLine;
     }
 }

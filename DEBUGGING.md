@@ -61,6 +61,11 @@ options:
     `lldb-vscode`, then the newest `lldb-dap-NN`) and `/usr/lib/llvm-NN/bin`;
     on Windows PATH and `C:\Program Files\LLVM\bin`.
 
+  goose-dap looks for lldb-dap itself, on Windows only on PATH. When the
+  plugin finds one that goose-dap would not (LLVM's installer leaves its
+  `bin` off PATH unless asked), it passes it on as `GOOSE_DAP_LLDB_DAP`,
+  unless that or `LLDB_DAP` is already set.
+
   Under *Auto*, a path whose file name starts with `goose-dap` counts as
   goose-dap, and any other path as lldb-dap. The line below the field shows
   the adapter that will be used.
@@ -160,10 +165,13 @@ stopping on runtime errors, use the setting above.
 - **LLDB commands** (`goose-locals`, `bt`) cannot be typed in the IDE.
   The platform's Evaluate sends expressions without a REPL context, and
   lldb-dap then evaluates them as C.
-- **Windows.** goose-dap and goose-debugger's package are tested there (LLVM's
-  lldb-dap reading the MSVC PDB), but the plugin has not been run on
-  Windows yet. LLVM's lldb needs a Python installed for `goose_lldb.py`;
-  without one, values show as their C.
+- **Windows.** The plugin's tests pass on Windows x64 (IntelliJ IDEA
+  2026.2.5, goose-debugger 0.4.0, LLVM's lldb-dap reading the MSVC PDB),
+  through goose-dap and lldb-dap alike; its IDE has not been driven by
+  hand there. Plugin 0.4.0's goose-dap sessions need LLVM's `bin` on PATH
+  or `GOOSE_DAP_LLDB_DAP` set; later versions pass the lldb-dap they find.
+  LLVM's lldb needs a Python installed for `goose_lldb.py`; without one,
+  values show as their C.
 - **Breakpoint lines** are not checked against the line table while you set
   them. The adapter moves or rejects them when the session starts.
 

@@ -40,7 +40,8 @@ public class GooseRunProcessHandlerTest extends BasePlatformTestCase {
             }
         });
         handler.startNotify();
-        assertTrue(handler.waitFor(30000));
+        // Minutes: goose's first build with a toolchain compiles its runtime.
+        assertTrue("the run did not end", handler.waitFor(300000));
         Integer code = handler.getExitCode();
         synchronized (output) { return new Result(code == null ? -1 : code, String.join("", output)); }
     }

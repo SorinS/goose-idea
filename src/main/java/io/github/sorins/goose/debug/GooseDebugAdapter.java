@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -234,6 +235,23 @@ public final class GooseDebugAdapter {
             }
         }
         return null;
+    }
+
+    /**
+     * The lldb-dap to hand goose-dap as {@code $GOOSE_DAP_LLDB_DAP} (it starts
+     * lldb-dap on {@code initialize}, before any launch arguments), or null to
+     * leave the choice to goose-dap. Only on Windows, where goose-dap looks on
+     * PATH alone and so misses LLVM's install directory, and only when the
+     * environment names none ({@code GOOSE_DAP_LLDB_DAP}, {@code LLDB_DAP}),
+     * which goose-dap would otherwise take.
+     */
+    public static Path lldbDapForGooseDap(String pathEnv, Os os, Function<String, String> env, Predicate<Path> usable) {
+        if (os != Os.WINDOWS) return null;
+        for (String name : List.of("GOOSE_DAP_LLDB_DAP", "LLDB_DAP")) {
+            String value = env.apply(name);
+            if (value != null && !value.isEmpty()) return null;
+        }
+        return findLldbDap(pathEnv, os, usable, null);
     }
 
     /** The default test for a usable adapter: an executable regular file. */

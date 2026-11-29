@@ -4,6 +4,9 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import io.github.sorins.goose.GooseCompiler;
+
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -65,11 +68,12 @@ public class GooseDebugAdapterTest {
         Path a = tmp.newFolder("a").toPath();
         Path b = tmp.newFolder("b").toPath();
         Path vscode = touch(a.resolve("lldb-vscode"));
-        assertEquals(vscode, find(GooseDebugAdapter.Kind.LLDB_DAP, "", null, a + ":" + b, GooseDebugAdapter.Os.LINUX,
+        String path = a + File.pathSeparator + b;
+        assertEquals(vscode, find(GooseDebugAdapter.Kind.LLDB_DAP, "", null, path, GooseDebugAdapter.Os.LINUX,
                 Set.of(vscode)).path());
         Path v18 = touch(a.resolve("lldb-dap-18"));
         Path v19 = touch(b.resolve("lldb-dap-19"));
-        assertEquals(v19, find(GooseDebugAdapter.Kind.LLDB_DAP, "", null, a + ":" + b, GooseDebugAdapter.Os.LINUX,
+        assertEquals(v19, find(GooseDebugAdapter.Kind.LLDB_DAP, "", null, path, GooseDebugAdapter.Os.LINUX,
                 Set.of(v18, v19)).path());
     }
 
@@ -113,15 +117,16 @@ public class GooseDebugAdapterTest {
         Map<String, String> env = new LinkedHashMap<>();
         env.put("A", "1");
         env.put("B", "x y");
+        Path script = Path.of("/plugins/goose idea/lldb/goose_lldb.py");
         Map<String, Object> args = GooseDebugAdapter.launchArguments(GooseDebugAdapter.Kind.LLDB_DAP,
-                Path.of("/sys/goose/area-1234"), Path.of("/work"), List.of("one", "two words"), env,
-                Path.of("/plugins/goose idea/lldb/goose_lldb.py"), true);
-        assertEquals("/sys/goose/area-1234", args.get("program"));
+                Path.of("/sys/goose/area-1234"), Path.of("/work"), List.of("one", "two words"), env, script, true);
+        assertEquals(Path.of("/sys/goose/area-1234").toString(), args.get("program"));
         assertEquals(List.of("one", "two words"), args.get("args"));
-        assertEquals("/work", args.get("cwd"));
+        assertEquals(Path.of("/work").toString(), args.get("cwd"));
         assertEquals(List.of("A=1", "B=x y"), args.get("env"));
         assertEquals(false, args.get("stopOnEntry"));
-        assertEquals(List.of("command script import \"/plugins/goose idea/lldb/goose_lldb.py\""), args.get("initCommands"));
+        assertEquals(List.of(GooseDebugAdapter.importCommand(script)), args.get("initCommands"));
+        assertTrue(GooseDebugAdapter.importCommand(script).endsWith("goose_lldb.py\""));
         assertEquals(List.of("breakpoint set --name gs_abort"), args.get("preRunCommands"));
 
         args = GooseDebugAdapter.launchArguments(GooseDebugAdapter.Kind.LLDB_DAP, Path.of("/p"), null, List.of(), Map.of(),
@@ -136,7 +141,7 @@ public class GooseDebugAdapterTest {
     public void gooseDapLaunchLeavesFormattersAndRuntimeErrorsToTheProxy() {
         Map<String, Object> args = GooseDebugAdapter.launchArguments(GooseDebugAdapter.Kind.GOOSE_DAP, Path.of("/p"),
                 Path.of("/w"), List.of("a"), Map.of(), Path.of("/x/goose_lldb.py"), true);
-        assertEquals("/p", args.get("program"));
+        assertEquals(Path.of("/p").toString(), args.get("program"));
         assertEquals(List.of("a"), args.get("args"));
         assertFalse(args.containsKey("initCommands"));
         assertFalse(args.containsKey("preRunCommands"));
@@ -147,7 +152,25 @@ public class GooseDebugAdapterTest {
     }
 
     @Test
+    public void gooseDapIsToldOfLlvmsLldbDapOnWindowsOnly() {
+        Path llvm = Path.of("C:\\Program Files\\LLVM\\bin\\lldb-dap.exe");
+        Set<Path> present = Set.of(llvm);
+        Map<String, String> none = Map.of();
+        assertEquals(llvm, GooseDebugAdapter.lldbDapForGooseDap("", GooseDebugAdapter.Os.WINDOWS, none::get, present::contains));
+        Map<String, String> named = Map.of("GOOSE_DAP_LLDB_DAP", "D:\\llvm\\lldb-dap.exe");
+        assertNull(GooseDebugAdapter.lldbDapForGooseDap("", GooseDebugAdapter.Os.WINDOWS, named::get, present::contains));
+        assertNull(GooseDebugAdapter.lldbDapForGooseDap("", GooseDebugAdapter.Os.WINDOWS, none::get, Set.<Path>of()::contains));
+        assertNull(GooseDebugAdapter.lldbDapForGooseDap("", GooseDebugAdapter.Os.MAC, none::get, p -> true));
+        assertNull(GooseDebugAdapter.lldbDapForGooseDap("", GooseDebugAdapter.Os.LINUX, none::get, p -> true));
+    }
+
+    @Test
     public void importCommandQuotesForLldb() {
+        if (GooseCompiler.isWindows()) {
+            // No quotes in Windows paths; backslashes are LLDB's escape.
+            assertEquals("command script import \"C:\\\\a b\\\\c.py\"", GooseDebugAdapter.importCommand(Path.of("C:\\a b\\c.py")));
+            return;
+        }
         assertEquals("command script import \"/a \\\"b\\\"/c.py\"", GooseDebugAdapter.importCommand(Path.of("/a \"b\"/c.py")));
     }
 
@@ -155,9 +178,9 @@ public class GooseDebugAdapterTest {
     public void debugBuildArguments() {
         Path file = Path.of("/src/area.goose");
         Path out = Path.of("/sys/area-0011");
-        assertEquals(List.of("build", "-g", "-o", "/sys/area-0011", "/src/area.goose"),
+        assertEquals(List.of("build", "-g", "-o", out.toString(), file.toString()),
                 GooseDebugBuild.arguments(null, file, out));
-        assertEquals(List.of("build", "-g", "--stdlib", "/std", "-o", "/sys/area-0011", "/src/area.goose"),
+        assertEquals(List.of("build", "-g", "--stdlib", Path.of("/std").toString(), "-o", out.toString(), file.toString()),
                 GooseDebugBuild.arguments(Path.of("/std"), file, out));
     }
 

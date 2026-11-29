@@ -37,7 +37,7 @@ public class GooseCompilerTest {
     public void configuredCommandIsLookedUpOnPath() throws IOException {
         Path bin = tmp.newFolder("bin").toPath();
         Path compiler = touch(bin.resolve("goose-dev"));
-        String path = "/nonexistent:" + bin;
+        String path = "/nonexistent" + java.io.File.pathSeparator + bin;
         assertEquals(compiler, GooseCompiler.find("goose-dev", null, path, null, false, Files::isRegularFile));
     }
 
@@ -81,26 +81,31 @@ public class GooseCompilerTest {
     @Test
     public void lspArguments() {
         assertEquals(List.of("lsp"), GooseCompiler.lspArguments(null));
-        assertEquals(List.of("lsp", "--stdlib", "/s"), GooseCompiler.lspArguments(Path.of("/s")));
+        assertEquals(List.of("lsp", "--stdlib", p("/s")), GooseCompiler.lspArguments(Path.of("/s")));
+    }
+
+    /** A path as the platform writes it ({@code \p\main.goose} on Windows). */
+    private static String p(String path) {
+        return Path.of(path).toString();
     }
 
     @Test
     public void actionArgumentsMirrorTheVsCodeExtension() {
         Path file = Path.of("/p/main.goose");
         Path stdlib = Path.of("/s");
-        assertEquals(List.of("--stdlib", "/s", "--jit", "/p/main.goose", "--", "a", "b c"),
+        assertEquals(List.of("--stdlib", p("/s"), "--jit", p("/p/main.goose"), "--", "a", "b c"),
                 GooseCompiler.actionArguments(GooseCompiler.Action.RUN, stdlib, file, null, List.of("a", "b c")));
-        assertEquals(List.of("--jit", "/p/main.goose"),
+        assertEquals(List.of("--jit", p("/p/main.goose")),
                 GooseCompiler.actionArguments(GooseCompiler.Action.RUN, null, file, null, List.of()));
-        assertEquals(List.of("check", "--stdlib", "/s", "/p/main.goose"),
+        assertEquals(List.of("check", "--stdlib", p("/s"), p("/p/main.goose")),
                 GooseCompiler.actionArguments(GooseCompiler.Action.CHECK, stdlib, file, null, List.of("ignored")));
-        assertEquals(List.of("build", "/p/main.goose"),
+        assertEquals(List.of("build", p("/p/main.goose")),
                 GooseCompiler.actionArguments(GooseCompiler.Action.BUILD, null, file, null, List.of()));
-        assertEquals(List.of("-o", "/p/main.c", "/p/main.goose"),
+        assertEquals(List.of("-o", p("/p/main.c"), p("/p/main.goose")),
                 GooseCompiler.actionArguments(GooseCompiler.Action.GENERATE_C, null, file, null, List.of()));
-        assertEquals(List.of("build", "--stdlib", "/s", "-o", "/out/main", "/p/main.goose"),
+        assertEquals(List.of("build", "--stdlib", p("/s"), "-o", p("/out/main"), p("/p/main.goose")),
                 GooseCompiler.buildArguments(stdlib, file, Path.of("/out/main")));
-        assertEquals(List.of("build", "-o", "/out/main.exe", "/p/main.goose"),
+        assertEquals(List.of("build", "-o", p("/out/main.exe"), p("/p/main.goose")),
                 GooseCompiler.buildArguments(null, file, Path.of("/out/main.exe")));
     }
 
