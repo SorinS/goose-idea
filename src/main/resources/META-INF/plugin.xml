@@ -16,6 +16,9 @@
     set its <code>bin/goose-debug</code> as the compiler in Settings | Languages &amp; Frameworks | Goose,
     and have LLVM's <code>lldb-dap</code> installed (on macOS, the Xcode Command Line Tools);
     building a program for debugging also needs the platform's C compiler.
+    <p>Profile (beside Run and Debug) runs a program under <code>goose-pprof</code>, the CPU profiler from
+    <a href="https://github.com/SorinS/goose-profiler">goose-profiler</a>: its report links each function to
+    its definition, and the call tree and a speedscope flame graph are a click away.</p>
     Plugin 0.3.x goes with goose-debugger 0.3.x.</p>
   ]]></description>
 
@@ -40,6 +43,8 @@
                          id="io.github.sorins.goose.settings" displayName="Goose" nonDefaultProject="false"/>
 
     <configurationType implementation="io.github.sorins.goose.run.GooseConfigurationType"/>
+    <executor implementation="io.github.sorins.goose.profile.GooseProfileExecutor"/>
+    <programRunner implementation="io.github.sorins.goose.profile.GooseProfileRunner"/>
     <runConfigurationProducer implementation="io.github.sorins.goose.run.GooseRunConfigurationProducer"/>
 
     <notificationGroup id="Goose" displayType="BALLOON"/>

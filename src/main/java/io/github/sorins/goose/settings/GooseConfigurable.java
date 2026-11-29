@@ -37,6 +37,9 @@ public final class GooseConfigurable implements Configurable {
     private JBLabel found;
     private ComboBox<GooseDebugAdapter.Kind> debugAdapter;
     private TextFieldWithBrowseButton debugAdapterPath;
+    private TextFieldWithBrowseButton profilerPath;
+    private JBLabel foundProfiler;
+    private JBCheckBox profileNoInline;
     private JBCheckBox stopOnRuntimeErrors;
     private JBLabel foundAdapter;
 
@@ -78,6 +81,13 @@ public final class GooseConfigurable implements Configurable {
         foundAdapter = new JBLabel();
         foundAdapter.setComponentStyle(UIUtil.ComponentStyle.SMALL);
         foundAdapter.setFontColor(UIUtil.FontColor.BRIGHTER);
+        profilerPath = new TextFieldWithBrowseButton();
+        profilerPath.addBrowseFolderListener(project,
+                FileChooserDescriptorFactory.createSingleFileNoJarsDescriptor().withTitle("Profiler"));
+        foundProfiler = new JBLabel();
+        foundProfiler.setComponentStyle(UIUtil.ComponentStyle.SMALL);
+        foundProfiler.setFontColor(UIUtil.FontColor.BRIGHTER);
+        profileNoInline = new JBCheckBox("Profile without inlining (goose-pprof record -no-inline)");
 
         JPanel panel = FormBuilder.createFormBuilder()
                 .addLabeledComponent("Compiler:", compilerPath)
@@ -105,6 +115,17 @@ public final class GooseConfigurable implements Configurable {
                                 + "Windows). Debug builds with goose build -g, which needs a compiler with the debugger patches."))
                 .addComponentToRightColumn(foundAdapter)
                 .addComponent(stopOnRuntimeErrors)
+                .addSeparator()
+                .addLabeledComponent("Profiler:", profilerPath)
+                .addComponentToRightColumn(comment(
+                        "goose-pprof, from goose-profiler's releases. Empty searches beside the compiler, then PATH, "
+                                + "~/.local/bin, /opt/homebrew/bin and /usr/local/bin. Profile builds the program with "
+                                + "the compiler above and the platform's C compiler."))
+                .addComponentToRightColumn(foundProfiler)
+                .addComponent(profileNoInline)
+                .addComponentToRightColumn(comment(
+                        "Small functions that goose or the C compiler inline otherwise count in their callers. "
+                                + "With this they keep their own rows, and the timings shift a little."))
                 .addComponentFillVertically(new JPanel(), 0)
                 .getPanel();
         reset();
@@ -133,7 +154,9 @@ public final class GooseConfigurable implements Configurable {
                 || !Objects.equals(runArguments.getText().trim(), s.runArguments)
                 || selectedKind() != GooseDebugAdapter.Kind.parse(s.debugAdapter)
                 || !Objects.equals(debugAdapterPath.getText().trim(), s.debugAdapterPath)
-                || stopOnRuntimeErrors.isSelected() != s.stopOnRuntimeErrors;
+                || stopOnRuntimeErrors.isSelected() != s.stopOnRuntimeErrors
+                || !Objects.equals(profilerPath.getText().trim(), s.profilerPath)
+                || profileNoInline.isSelected() != s.profileNoInline;
     }
 
     private GooseDebugAdapter.Kind selectedKind() {
@@ -155,6 +178,8 @@ public final class GooseConfigurable implements Configurable {
         s.debugAdapter = selectedKind().name();
         s.debugAdapterPath = debugAdapterPath.getText().trim();
         s.stopOnRuntimeErrors = stopOnRuntimeErrors.isSelected();
+        s.profilerPath = profilerPath.getText().trim();
+        s.profileNoInline = profileNoInline.isSelected();
         updateFound();
         if (serverChanged) GooseLspIntegrationProvider.restart(project);
     }
@@ -170,6 +195,8 @@ public final class GooseConfigurable implements Configurable {
         debugAdapter.setSelectedItem(GooseDebugAdapter.Kind.parse(s.debugAdapter));
         debugAdapterPath.setText(s.debugAdapterPath);
         stopOnRuntimeErrors.setSelected(s.stopOnRuntimeErrors);
+        profilerPath.setText(s.profilerPath);
+        profileNoInline.setSelected(s.profileNoInline);
         updateFound();
     }
 
@@ -178,6 +205,8 @@ public final class GooseConfigurable implements Configurable {
         found.setText(compiler == null ? "No Goose compiler found." : "Using " + compiler);
         GooseDebugAdapter.Found adapter = GooseSettings.getInstance(project).debugAdapter(project);
         foundAdapter.setText(adapter == null ? "No debug adapter found." : "Using " + adapter.kind().title + ": " + adapter.path());
+        Path profiler = GooseSettings.getInstance(project).profiler(project);
+        foundProfiler.setText(profiler == null ? "No goose-pprof found." : "Using " + profiler);
     }
 
     @Override
@@ -192,5 +221,8 @@ public final class GooseConfigurable implements Configurable {
         debugAdapterPath = null;
         stopOnRuntimeErrors = null;
         foundAdapter = null;
+        profilerPath = null;
+        foundProfiler = null;
+        profileNoInline = null;
     }
 }

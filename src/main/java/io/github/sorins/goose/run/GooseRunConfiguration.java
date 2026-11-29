@@ -21,6 +21,8 @@ import com.intellij.openapi.project.Project;
 import com.intellij.util.execution.ParametersListUtil;
 import io.github.sorins.goose.GooseCompiler;
 import io.github.sorins.goose.debug.GooseDebugBuild;
+import io.github.sorins.goose.profile.GooseProfile;
+import io.github.sorins.goose.profile.GooseProfileExecutor;
 import io.github.sorins.goose.settings.GooseSettings;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -153,6 +155,7 @@ public final class GooseRunConfiguration extends LocatableConfigurationBase<Goos
             // launches the program.
             return (exec, runner) -> null;
         }
+        if (GooseProfileExecutor.ID.equals(executor.getId())) return GooseProfile.state(this, environment);
         CommandLineState state = new CommandLineState(environment) {
             @Override
             protected @NotNull ProcessHandler startProcess() throws ExecutionException {
