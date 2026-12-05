@@ -30,7 +30,7 @@ public class GooseDebugAdapterTest {
 
     private static GooseDebugAdapter.Found find(GooseDebugAdapter.Kind kind, String configured, Path compiler, String path,
                                                 GooseDebugAdapter.Os os, Set<Path> present) {
-        return GooseDebugAdapter.find(kind, configured, null, compiler, path, null, os, present::contains, () -> null);
+        return GooseDebugAdapter.find(kind, configured, "", null, compiler, path, null, os, present::contains, () -> null);
     }
 
     @Test
@@ -58,7 +58,7 @@ public class GooseDebugAdapterTest {
     @Test
     public void xcrunIsAskedLastOnMac() {
         Path xcode = Path.of("/Applications/Xcode-beta.app/Contents/Developer/usr/bin/lldb-dap");
-        GooseDebugAdapter.Found found = GooseDebugAdapter.find(GooseDebugAdapter.Kind.AUTO, "", null, null, "", null,
+        GooseDebugAdapter.Found found = GooseDebugAdapter.find(GooseDebugAdapter.Kind.AUTO, "", "", null, null, "", null,
                 GooseDebugAdapter.Os.MAC, Set.of(xcode)::contains, () -> xcode);
         assertEquals(xcode, found.path());
     }
@@ -151,17 +151,118 @@ public class GooseDebugAdapterTest {
         assertEquals(false, args.get("stopOnRuntimeError"));
     }
 
+    private static Path forGooseDap(String configured, String path, GooseDebugAdapter.Os os, Map<String, String> env,
+                                    Set<Path> present) {
+        return GooseDebugAdapter.lldbDapForGooseDap(configured, null, path, os, env::get, present::contains, () -> null);
+    }
+
     @Test
-    public void gooseDapIsToldOfLlvmsLldbDapOnWindowsOnly() {
-        Path llvm = Path.of("C:\\Program Files\\LLVM\\bin\\lldb-dap.exe");
-        Set<Path> present = Set.of(llvm);
+    public void gooseDapIsToldOfTheLldbDapThePluginFinds() throws IOException {
         Map<String, String> none = Map.of();
-        assertEquals(llvm, GooseDebugAdapter.lldbDapForGooseDap("", GooseDebugAdapter.Os.WINDOWS, none::get, present::contains));
-        Map<String, String> named = Map.of("GOOSE_DAP_LLDB_DAP", "D:\\llvm\\lldb-dap.exe");
-        assertNull(GooseDebugAdapter.lldbDapForGooseDap("", GooseDebugAdapter.Os.WINDOWS, named::get, present::contains));
-        assertNull(GooseDebugAdapter.lldbDapForGooseDap("", GooseDebugAdapter.Os.WINDOWS, none::get, Set.<Path>of()::contains));
-        assertNull(GooseDebugAdapter.lldbDapForGooseDap("", GooseDebugAdapter.Os.MAC, none::get, p -> true));
-        assertNull(GooseDebugAdapter.lldbDapForGooseDap("", GooseDebugAdapter.Os.LINUX, none::get, p -> true));
+        // Windows: LLVM's install, which goose-dap's PATH search misses.
+        Path llvm = Path.of("C:\\Program Files\\LLVM\\bin\\lldb-dap.exe");
+        assertEquals(llvm, forGooseDap("", "", GooseDebugAdapter.Os.WINDOWS, none, Set.of(llvm)));
+        // macOS without Homebrew: the Command Line Tools', which older goose-dap builds miss.
+        assertEquals(GooseDebugAdapter.MAC_CLT_LLDB_DAP, forGooseDap("", "", GooseDebugAdapter.Os.MAC, none,
+                Set.of(GooseDebugAdapter.MAC_CLT_LLDB_DAP)));
+        // Linux: what is on PATH, a versioned one included.
+        Path bin = tmp.newFolder("usr-bin").toPath();
+        Path v18 = touch(bin.resolve("lldb-dap-18"));
+        assertEquals(v18, forGooseDap("", bin.toString(), GooseDebugAdapter.Os.LINUX, none, Set.of(v18)));
+        // Nothing found: goose-dap makes its own choice.
+        assertNull(forGooseDap("", "", GooseDebugAdapter.Os.LINUX, none, Set.of()));
+        assertNull(forGooseDap("", "", GooseDebugAdapter.Os.WINDOWS, none, Set.of()));
+    }
+
+    @Test
+    public void theSettingComesBeforeTheEnvironmentWhichComesBeforeTheSearch() throws IOException {
+        Path mine = touch(tmp.getRoot().toPath().resolve("llvm/bin/lldb-dap"));
+        Set<Path> present = Set.of(mine, GooseDebugAdapter.MAC_CLT_LLDB_DAP);
+        Map<String, String> named = Map.of("LLDB_DAP", "/elsewhere/lldb-dap");
+        assertEquals(mine, forGooseDap(mine.toString(), "", GooseDebugAdapter.Os.MAC, named, present));
+        // The environment over the search: goose-dap reads it itself.
+        assertNull(forGooseDap("", "", GooseDebugAdapter.Os.MAC, named, present));
+        assertNull(forGooseDap("", "", GooseDebugAdapter.Os.WINDOWS, Map.of("GOOSE_DAP_LLDB_DAP", "D:\\llvm\\lldb-dap.exe"),
+                Set.of(Path.of("C:\\Program Files\\LLVM\\bin\\lldb-dap.exe"))));
+        assertEquals("GOOSE_DAP_LLDB_DAP", GooseDebugAdapter.lldbDapVariable(
+                Map.of("GOOSE_DAP_LLDB_DAP", "a", "LLDB_DAP", "b")::get));
+        assertNull(GooseDebugAdapter.lldbDapVariable(Map.of("LLDB_DAP", "")::get));
+        // A setting naming nothing usable is not passed over for the search.
+        assertNull(forGooseDap("/no/such/lldb-dap", "", GooseDebugAdapter.Os.MAC, Map.of(), present));
+    }
+
+    @Test
+    public void lldbDapPathIsUsedForLldbDapAndNotPassedOver() throws IOException {
+        Path mine = touch(tmp.getRoot().toPath().resolve("tools/lldb-dap"));
+        Set<Path> present = Set.of(mine, GooseDebugAdapter.MAC_CLT_LLDB_DAP);
+        GooseDebugAdapter.Found found = GooseDebugAdapter.find(GooseDebugAdapter.Kind.LLDB_DAP, "", mine.toString(), null,
+                null, "", null, GooseDebugAdapter.Os.MAC, present::contains, () -> null);
+        assertEquals(new GooseDebugAdapter.Found(GooseDebugAdapter.Kind.LLDB_DAP, mine), found);
+        // Auto with no goose-dap falls back to it too.
+        found = GooseDebugAdapter.find(GooseDebugAdapter.Kind.AUTO, "", mine.toString(), null, null, "", null,
+                GooseDebugAdapter.Os.MAC, present::contains, () -> null);
+        assertEquals(mine, found.path());
+        // Not usable: not found, though the Command Line Tools have one.
+        assertNull(GooseDebugAdapter.find(GooseDebugAdapter.Kind.LLDB_DAP, "", "/no/such/lldb-dap", null, null, "", null,
+                GooseDebugAdapter.Os.MAC, present::contains, () -> null));
+        // Relative to the project, with ${workspaceFolder}, and a bare name on PATH.
+        Path project = tmp.getRoot().toPath();
+        assertEquals(mine, GooseDebugAdapter.lldbDap("tools/lldb-dap", project, "", GooseDebugAdapter.Os.LINUX,
+                present::contains, null));
+        assertEquals(mine, GooseDebugAdapter.lldbDap("${workspaceFolder}/tools/lldb-dap", project, "",
+                GooseDebugAdapter.Os.LINUX, present::contains, null));
+        assertEquals(mine, GooseDebugAdapter.lldbDap("lldb-dap", null, mine.getParent().toString(),
+                GooseDebugAdapter.Os.LINUX, present::contains, null));
+        // An Adapter path still wins: it is the lldb-dap.
+        Path other = touch(tmp.getRoot().toPath().resolve("other/lldb-dap"));
+        found = GooseDebugAdapter.find(GooseDebugAdapter.Kind.LLDB_DAP, other.toString(), mine.toString(), null, null, "",
+                null, GooseDebugAdapter.Os.MAC, Set.of(mine, other)::contains, () -> null);
+        assertEquals(other, found.path());
+    }
+
+    @Test
+    public void lldbDapPathTakesAFileWhateverItsName() throws IOException {
+        Path wrapper = touch(tmp.getRoot().toPath().resolve("scripts/my-lldb-dap.sh"));
+        Path versioned = touch(tmp.getRoot().toPath().resolve("scripts/lldb-dap-19"));
+        Set<Path> present = Set.of(wrapper, versioned);
+        assertEquals(wrapper, GooseDebugAdapter.lldbDap(wrapper.toString(), null, "", GooseDebugAdapter.Os.MAC,
+                present::contains, null));
+        assertEquals(versioned, GooseDebugAdapter.lldbDap(versioned.toString(), null, "", GooseDebugAdapter.Os.LINUX,
+                present::contains, null));
+        GooseDebugAdapter.Found found = GooseDebugAdapter.find(GooseDebugAdapter.Kind.LLDB_DAP, "", wrapper.toString(),
+                null, null, "", null, GooseDebugAdapter.Os.MAC, present::contains, () -> null);
+        assertEquals(new GooseDebugAdapter.Found(GooseDebugAdapter.Kind.LLDB_DAP, wrapper), found);
+    }
+
+    @Test
+    public void lldbDapPathTakesAnLlvmDirectoryOrItsBin() throws IOException {
+        Path llvm = tmp.newFolder("llvm-19").toPath();
+        Path dap = touch(llvm.resolve("bin/lldb-dap"));
+        Set<Path> present = Set.of(dap);
+        assertEquals(dap, GooseDebugAdapter.lldbDap(llvm.toString(), null, "", GooseDebugAdapter.Os.LINUX,
+                present::contains, null));
+        assertEquals(dap, GooseDebugAdapter.lldbDap(llvm.resolve("bin").toString(), null, "", GooseDebugAdapter.Os.LINUX,
+                present::contains, null));
+        // lldb-vscode when there is no lldb-dap; .exe on Windows.
+        Path vscode = touch(llvm.resolve("bin/lldb-vscode"));
+        assertEquals(vscode, GooseDebugAdapter.lldbDap(llvm.toString(), null, "", GooseDebugAdapter.Os.LINUX,
+                Set.of(vscode)::contains, null));
+        Path exe = touch(llvm.resolve("bin/lldb-dap.exe"));
+        assertEquals(exe, GooseDebugAdapter.lldbDap(llvm.toString(), null, "", GooseDebugAdapter.Os.WINDOWS,
+                Set.of(exe, dap)::contains, null));
+        // A directory with neither: not found.
+        Path empty = tmp.newFolder("empty").toPath();
+        assertNull(GooseDebugAdapter.lldbDap(empty.toString(), null, "", GooseDebugAdapter.Os.LINUX, p -> false, null));
+        assertEquals(dap, forGooseDap(llvm.toString(), "", GooseDebugAdapter.Os.LINUX, Map.of(), present));
+    }
+
+    @Test
+    public void versionLineIsTheOneThatNamesTheVersion() {
+        assertEquals("LLVM version 21.0.0", GooseDebugAdapter.versionLine(
+                "lldb-dap: LLVM (http://llvm.org/):\n  LLVM version 21.0.0\n  Optimized build.\nliblldb: lldb-2100.0.17.203\n"));
+        assertEquals("my wrapper 1.2", GooseDebugAdapter.versionLine("\nmy wrapper 1.2\nmore\n"));
+        assertNull(GooseDebugAdapter.versionLine(""));
+        assertNull(GooseDebugAdapter.versionLine(null));
     }
 
     @Test

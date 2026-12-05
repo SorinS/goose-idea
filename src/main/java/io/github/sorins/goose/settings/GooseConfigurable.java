@@ -1,5 +1,7 @@
 package io.github.sorins.goose.settings;
 
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory;
 import com.intellij.openapi.options.Configurable;
 import com.intellij.openapi.project.Project;
@@ -42,6 +44,10 @@ public final class GooseConfigurable implements Configurable {
     private JBCheckBox profileNoInline;
     private JBCheckBox stopOnRuntimeErrors;
     private JBLabel foundAdapter;
+    private TextFieldWithBrowseButton lldbDapPath;
+    private JBLabel foundLldbDap;
+    /** Which updateFound the version being fetched belongs to; an older one is dropped. */
+    private int lldbDapGeneration;
 
     public GooseConfigurable(@NotNull Project project) {
         this.project = project;
@@ -77,6 +83,14 @@ public final class GooseConfigurable implements Configurable {
         debugAdapterPath = new TextFieldWithBrowseButton();
         debugAdapterPath.addBrowseFolderListener(project,
                 FileChooserDescriptorFactory.createSingleFileNoJarsDescriptor().withTitle("Debug Adapter"));
+        lldbDapPath = new TextFieldWithBrowseButton();
+        lldbDapPath.addBrowseFolderListener(project,
+                FileChooserDescriptorFactory.createSingleFileOrFolderDescriptor().withTitle("lldb-dap"));
+        lldbDapPath.setToolTipText("lldb-dap, or an LLVM directory (or its bin) that has lldb-dap or lldb-vscode. "
+                + "A file is used whatever its name: lldb-dap-19, your own build, a wrapper script.");
+        foundLldbDap = new JBLabel();
+        foundLldbDap.setComponentStyle(UIUtil.ComponentStyle.SMALL);
+        foundLldbDap.setFontColor(UIUtil.FontColor.BRIGHTER);
         stopOnRuntimeErrors = new JBCheckBox("Stop on Goose runtime errors (assert, bounds and overflow checks)");
         foundAdapter = new JBLabel();
         foundAdapter.setComponentStyle(UIUtil.ComponentStyle.SMALL);
@@ -114,6 +128,14 @@ public final class GooseConfigurable implements Configurable {
                                 + "Tools' on macOS; lldb-dap, lldb-vscode or lldb-dap-NN on PATH on Linux; LLVM's on "
                                 + "Windows). Debug builds with goose build -g, which needs a compiler with the debugger patches."))
                 .addComponentToRightColumn(foundAdapter)
+                .addLabeledComponent("lldb-dap path:", lldbDapPath)
+                .addComponentToRightColumn(comment(
+                        "The lldb-dap that lldb-dap mode uses (when Adapter path is empty) and goose-dap starts: "
+                                + "a file, used whatever its name (lldb-dap-19, your own build, a wrapper script), "
+                                + "or an LLVM directory or its bin, holding lldb-dap or lldb-vscode. "
+                                + "Empty searches as above, and goose-dap gets the result unless GOOSE_DAP_LLDB_DAP "
+                                + "or LLDB_DAP is set."))
+                .addComponentToRightColumn(foundLldbDap)
                 .addComponent(stopOnRuntimeErrors)
                 .addSeparator()
                 .addLabeledComponent("Profiler:", profilerPath)
@@ -154,6 +176,7 @@ public final class GooseConfigurable implements Configurable {
                 || !Objects.equals(runArguments.getText().trim(), s.runArguments)
                 || selectedKind() != GooseDebugAdapter.Kind.parse(s.debugAdapter)
                 || !Objects.equals(debugAdapterPath.getText().trim(), s.debugAdapterPath)
+                || !Objects.equals(lldbDapPath.getText().trim(), s.lldbDapPath)
                 || stopOnRuntimeErrors.isSelected() != s.stopOnRuntimeErrors
                 || !Objects.equals(profilerPath.getText().trim(), s.profilerPath)
                 || profileNoInline.isSelected() != s.profileNoInline;
@@ -177,6 +200,7 @@ public final class GooseConfigurable implements Configurable {
         s.runArguments = runArguments.getText().trim();
         s.debugAdapter = selectedKind().name();
         s.debugAdapterPath = debugAdapterPath.getText().trim();
+        s.lldbDapPath = lldbDapPath.getText().trim();
         s.stopOnRuntimeErrors = stopOnRuntimeErrors.isSelected();
         s.profilerPath = profilerPath.getText().trim();
         s.profileNoInline = profileNoInline.isSelected();
@@ -194,6 +218,7 @@ public final class GooseConfigurable implements Configurable {
         runArguments.setText(s.runArguments);
         debugAdapter.setSelectedItem(GooseDebugAdapter.Kind.parse(s.debugAdapter));
         debugAdapterPath.setText(s.debugAdapterPath);
+        lldbDapPath.setText(s.lldbDapPath);
         stopOnRuntimeErrors.setSelected(s.stopOnRuntimeErrors);
         profilerPath.setText(s.profilerPath);
         profileNoInline.setSelected(s.profileNoInline);
@@ -205,8 +230,54 @@ public final class GooseConfigurable implements Configurable {
         found.setText(compiler == null ? "No Goose compiler found." : "Using " + compiler);
         GooseDebugAdapter.Found adapter = GooseSettings.getInstance(project).debugAdapter(project);
         foundAdapter.setText(adapter == null ? "No debug adapter found." : "Using " + adapter.kind().title + ": " + adapter.path());
+        updateFoundLldbDap(adapter);
         Path profiler = GooseSettings.getInstance(project).profiler(project);
         foundProfiler.setText(profiler == null ? "No goose-pprof found." : "Using " + profiler);
+    }
+
+    /**
+     * The lldb-dap a session will use: lldb-dap's own when it is the adapter,
+     * the one goose-dap is started with (or where goose-dap is told of one),
+     * and its version, fetched off the UI thread, so that an old or wrong one
+     * shows before a debug session does.
+     */
+    private void updateFoundLldbDap(@Nullable GooseDebugAdapter.Found adapter) {
+        GooseSettings settings = GooseSettings.getInstance(project);
+        Path lldbDap;
+        String text;
+        if (adapter != null && adapter.kind() == GooseDebugAdapter.Kind.GOOSE_DAP) {
+            lldbDap = settings.lldbDapForGooseDap(project);
+            String variable = GooseDebugAdapter.lldbDapVariable(System::getenv);
+            if (lldbDap != null) {
+                text = "goose-dap starts lldb-dap: " + lldbDap;
+            } else if (!settings.getState().lldbDapPath.isBlank()) {
+                text = "No lldb-dap found at the lldb-dap path: debugging will fail.";
+            } else if (variable != null) {
+                String value = System.getenv(variable);
+                try {
+                    lldbDap = GooseDebugAdapter.isExecutableFile(Path.of(value)) ? Path.of(value) : null;
+                } catch (RuntimeException e) {
+                    lldbDap = null;
+                }
+                text = "goose-dap starts lldb-dap: " + value + " (from $" + variable + ")";
+            } else {
+                text = "No lldb-dap found; goose-dap will look for one itself.";
+            }
+        } else {
+            lldbDap = adapter != null ? adapter.path() : settings.lldbDap(project);
+            text = lldbDap == null ? "No lldb-dap found." : "lldb-dap: " + lldbDap;
+        }
+        foundLldbDap.setText(text);
+        int generation = ++lldbDapGeneration;
+        if (lldbDap == null) return;
+        Path path = lldbDap;
+        ApplicationManager.getApplication().executeOnPooledThread(() -> {
+            String version = GooseSettings.lldbDapVersion(path);
+            if (version == null) return;
+            ApplicationManager.getApplication().invokeLater(() -> {
+                if (foundLldbDap != null && generation == lldbDapGeneration) foundLldbDap.setText(text + " (" + version + ")");
+            }, ModalityState.any());
+        });
     }
 
     @Override
@@ -221,6 +292,8 @@ public final class GooseConfigurable implements Configurable {
         debugAdapterPath = null;
         stopOnRuntimeErrors = null;
         foundAdapter = null;
+        lldbDapPath = null;
+        foundLldbDap = null;
         profilerPath = null;
         foundProfiler = null;
         profileNoInline = null;

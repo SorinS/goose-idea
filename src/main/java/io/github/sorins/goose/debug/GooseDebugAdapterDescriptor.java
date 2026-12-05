@@ -84,34 +84,43 @@ public final class GooseDebugAdapterDescriptor extends DebugAdapterDescriptor<Go
         if (!(environment.getRunProfile() instanceof GooseRunConfiguration configuration)) {
             throw new CantRunException("Not a Goose run configuration: " + environment.getRunProfile().getName());
         }
-        GooseDebugAdapter.Found adapter = GooseSettings.getInstance(project).debugAdapter(project);
+        GooseSettings settings = GooseSettings.getInstance(project);
+        GooseDebugAdapter.Found adapter = settings.debugAdapter(project);
         if (adapter == null) {
             throw GooseDebugBuilder.fail(project, "No debug adapter found",
                     "Debugging Goose needs lldb-dap (on macOS it comes with the Command Line Tools: xcode-select --install; "
-                            + "on Linux with the lldb or llvm packages) or goose-dap. Set its path in "
+                            + "on Linux with the lldb or llvm packages) or goose-dap. Set its path (Adapter path, "
+                            + "or lldb-dap path) in Settings | Languages &amp; Frameworks | Goose.", true);
+        }
+        Path lldbDap = adapter.kind() == GooseDebugAdapter.Kind.GOOSE_DAP ? settings.lldbDapForGooseDap(project) : null;
+        // A set lldb-dap path that names nothing fails here, as it does for
+        // lldb-dap, rather than goose-dap quietly starting another one.
+        if (lldbDap == null && adapter.kind() == GooseDebugAdapter.Kind.GOOSE_DAP
+                && !settings.getState().lldbDapPath.isBlank()) {
+            throw GooseDebugBuilder.fail(project, "No lldb-dap found",
+                    "The lldb-dap path (" + settings.getState().lldbDapPath + ") names no lldb-dap: a file that runs, "
+                            + "or an LLVM directory with lldb-dap or lldb-vscode in it or in its bin. Fix or clear it in "
                             + "Settings | Languages &amp; Frameworks | Goose.", true);
         }
         Job job = continuation.getContext().get(Job.Key);
         GooseDebugBuilder.build(project, configuration, () -> job != null && !job.isActive());
-        return new CommandLineDebugAdapterHandle(adapterCommandLine(adapter, configuration));
+        return new CommandLineDebugAdapterHandle(adapterCommandLine(adapter, lldbDap, configuration));
     }
 
     /**
      * The adapter's command line: the executable alone, speaking DAP on stdin
-     * and stdout; for goose-dap, the lldb-dap it should start, when it would
-     * not find it itself ({@link GooseDebugAdapter#lldbDapForGooseDap}).
+     * and stdout; for goose-dap, the lldb-dap it should start, when the
+     * plugin has one to give ({@link GooseDebugAdapter#lldbDapForGooseDap}).
      */
-    static @NotNull GeneralCommandLine adapterCommandLine(@NotNull GooseDebugAdapter.Found adapter,
+    static @NotNull GeneralCommandLine adapterCommandLine(@NotNull GooseDebugAdapter.Found adapter, @Nullable Path lldbDap,
                                                           @NotNull GooseRunConfiguration configuration) {
         Path dir = configuration.workingDirectory();
         GeneralCommandLine commandLine = new GeneralCommandLine(adapter.path().toString())
                 .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
                 .withCharset(StandardCharsets.UTF_8)
                 .withWorkDirectory(dir.toFile());
-        if (adapter.kind() == GooseDebugAdapter.Kind.GOOSE_DAP) {
-            Path lldbDap = GooseDebugAdapter.lldbDapForGooseDap(System.getenv("PATH"), GooseDebugAdapter.Os.current(),
-                    System::getenv, GooseDebugAdapter::isExecutableFile);
-            if (lldbDap != null) commandLine.withEnvironment("GOOSE_DAP_LLDB_DAP", lldbDap.toString());
+        if (adapter.kind() == GooseDebugAdapter.Kind.GOOSE_DAP && lldbDap != null) {
+            commandLine.withEnvironment("GOOSE_DAP_LLDB_DAP", lldbDap.toString());
         }
         return commandLine;
     }

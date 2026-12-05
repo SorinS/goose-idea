@@ -77,34 +77,73 @@ public final class GooseDebugAdapter {
      *     a command on PATH). Under Auto its kind comes from its name.</li>
      * <li>Otherwise goose-dap is looked for (for GOOSE_DAP and AUTO) beside
      *     the compiler, on PATH and in the usual install directories, then
-     *     lldb-dap (for LLDB_DAP and AUTO).</li>
+     *     lldb-dap (for LLDB_DAP and AUTO): the configured lldb-dap
+     *     ({@link #lldbDap}), else the search.</li>
      * </ul>
      *
+     * @param lldbDapConfigured the lldb-dap path setting, or empty
      * @param xcrun what {@code xcrun -f lldb-dap} prints on macOS, or null;
      *              asked only when nothing else is found
      */
-    public static Found find(Kind kind, String configured, Path projectDir, Path compiler, String pathEnv, Path home,
-                             Os os, Predicate<Path> usable, java.util.function.Supplier<Path> xcrun) {
-        boolean windows = os == Os.WINDOWS;
+    public static Found find(Kind kind, String configured, String lldbDapConfigured, Path projectDir, Path compiler,
+                             String pathEnv, Path home, Os os, Predicate<Path> usable,
+                             java.util.function.Supplier<Path> xcrun) {
         if (configured != null && !configured.isBlank()) {
-            String expanded = GooseCompiler.expand(configured.trim(), projectDir);
-            Path path;
-            if (expanded.contains("/") || expanded.contains("\\")) {
-                path = GooseCompiler.absolute(expanded, projectDir);
-                if (!usable.test(path)) return null;
-            } else {
-                path = onPath(List.of(expanded), pathEnv, windows, usable);
-                if (path == null) return null;
-            }
-            return new Found(kind == Kind.AUTO ? kindOf(path) : kind, path);
+            Path path = configuredPath(configured, projectDir, pathEnv, os == Os.WINDOWS, usable);
+            return path == null ? null : new Found(kind == Kind.AUTO ? kindOf(path) : kind, path);
         }
         if (kind != Kind.LLDB_DAP) {
             Path gooseDap = findGooseDap(compiler, pathEnv, home, os, usable);
             if (gooseDap != null) return new Found(Kind.GOOSE_DAP, gooseDap);
             if (kind == Kind.GOOSE_DAP) return null;
         }
-        Path lldbDap = findLldbDap(pathEnv, os, usable, xcrun);
+        Path lldbDap = lldbDap(lldbDapConfigured, projectDir, pathEnv, os, usable, xcrun);
         return lldbDap == null ? null : new Found(Kind.LLDB_DAP, lldbDap);
+    }
+
+    /**
+     * A configured executable, expanded: a name without a separator is a
+     * command on PATH, anything else a path relative to the project. Null
+     * when it is not usable.
+     */
+    static Path configuredPath(String configured, Path projectDir, String pathEnv, boolean windows, Predicate<Path> usable) {
+        String expanded = GooseCompiler.expand(configured.trim(), projectDir);
+        if (expanded.contains("/") || expanded.contains("\\")) {
+            Path path = GooseCompiler.absolute(expanded, projectDir);
+            return usable.test(path) ? path : null;
+        }
+        return onPath(List.of(expanded), pathEnv, windows, usable);
+    }
+
+    /**
+     * The lldb-dap to use: the configured one, else {@link #findLldbDap}'s.
+     * A configured file is taken whatever its name (lldb-dap-19, a build of
+     * one's own, a wrapper script); a configured directory, such as an LLVM
+     * install or its {@code bin}, holds {@code lldb-dap} or
+     * {@code lldb-vscode} in itself or in {@code bin}. One that is not there
+     * gives null rather than the search, so that a wrong setting shows
+     * instead of being passed over.
+     */
+    public static Path lldbDap(String configured, Path projectDir, String pathEnv, Os os, Predicate<Path> usable,
+                               java.util.function.Supplier<Path> xcrun) {
+        if (configured == null || configured.isBlank()) return findLldbDap(pathEnv, os, usable, xcrun);
+        String expanded = GooseCompiler.expand(configured.trim(), projectDir);
+        if (expanded.contains("/") || expanded.contains("\\")) {
+            Path dir = GooseCompiler.absolute(expanded, projectDir);
+            if (Files.isDirectory(dir)) return inLlvmDir(dir, os == Os.WINDOWS, usable);
+        }
+        return configuredPath(configured, projectDir, pathEnv, os == Os.WINDOWS, usable);
+    }
+
+    /** lldb-dap or lldb-vscode in an LLVM directory or its {@code bin}. */
+    static Path inLlvmDir(Path dir, boolean windows, Predicate<Path> usable) {
+        for (Path d : List.of(dir, dir.resolve("bin"))) {
+            for (String name : List.of("lldb-dap", "lldb-vscode")) {
+                if (windows && usable.test(d.resolve(name + ".exe"))) return d.resolve(name + ".exe");
+                if (usable.test(d.resolve(name))) return d.resolve(name);
+            }
+        }
+        return null;
     }
 
     static Path findGooseDap(Path compiler, String pathEnv, Path home, Os os, Predicate<Path> usable) {
@@ -237,21 +276,58 @@ public final class GooseDebugAdapter {
         return null;
     }
 
+    /** The variables that name goose-dap's lldb-dap, in the order goose-dap reads them. */
+    public static final List<String> LLDB_DAP_VARIABLES = List.of("GOOSE_DAP_LLDB_DAP", "LLDB_DAP");
+
+    /** The first of {@link #LLDB_DAP_VARIABLES} the environment sets, or null. */
+    public static String lldbDapVariable(Function<String, String> env) {
+        for (String name : LLDB_DAP_VARIABLES) {
+            String value = env.apply(name);
+            if (value != null && !value.isEmpty()) return name;
+        }
+        return null;
+    }
+
     /**
      * The lldb-dap to hand goose-dap as {@code $GOOSE_DAP_LLDB_DAP} (it starts
      * lldb-dap on {@code initialize}, before any launch arguments), or null to
-     * leave the choice to goose-dap. Only on Windows, where goose-dap looks on
-     * PATH alone and so misses LLVM's install directory, and only when the
-     * environment names none ({@code GOOSE_DAP_LLDB_DAP}, {@code LLDB_DAP}),
-     * which goose-dap would otherwise take.
+     * leave the choice to goose-dap. On every platform: goose-dap's own search
+     * depends on its version (on Windows it looks on PATH alone, and older
+     * builds skip the Command Line Tools on macOS), and the plugin's is the
+     * one its settings page shows.
+     * <p>
+     * The lldb-dap path setting comes first, as it does for lldb-dap itself;
+     * then the environment ({@code GOOSE_DAP_LLDB_DAP}, {@code LLDB_DAP}),
+     * which goose-dap reads itself, so this gives null; then the search. A
+     * setting that names nothing usable gives null as well; the session then
+     * fails rather than goose-dap choosing another.
      */
-    public static Path lldbDapForGooseDap(String pathEnv, Os os, Function<String, String> env, Predicate<Path> usable) {
-        if (os != Os.WINDOWS) return null;
-        for (String name : List.of("GOOSE_DAP_LLDB_DAP", "LLDB_DAP")) {
-            String value = env.apply(name);
-            if (value != null && !value.isEmpty()) return null;
+    public static Path lldbDapForGooseDap(String configured, Path projectDir, String pathEnv, Os os,
+                                          Function<String, String> env, Predicate<Path> usable,
+                                          java.util.function.Supplier<Path> xcrun) {
+        if (configured != null && !configured.isBlank()) {
+            return lldbDap(configured, projectDir, pathEnv, os, usable, xcrun);
         }
-        return findLldbDap(pathEnv, os, usable, null);
+        if (lldbDapVariable(env) != null) return null;
+        return findLldbDap(pathEnv, os, usable, xcrun);
+    }
+
+    /**
+     * What {@code lldb-dap --version} printed, cut to one line: the first
+     * that names a version ({@code LLVM version 21.0.0} after
+     * {@code lldb-dap: LLVM (http://llvm.org/):}), else the first; null when
+     * there is nothing.
+     */
+    public static String versionLine(String output) {
+        if (output == null) return null;
+        String first = null;
+        for (String line : output.split("\\R")) {
+            String trimmed = line.trim();
+            if (trimmed.isEmpty()) continue;
+            if (first == null) first = trimmed;
+            if (trimmed.toLowerCase(Locale.ROOT).contains("version")) return trimmed;
+        }
+        return first;
     }
 
     /** The default test for a usable adapter: an executable regular file. */

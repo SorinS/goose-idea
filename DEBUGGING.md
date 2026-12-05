@@ -42,7 +42,7 @@ Stepping goes one Goose line at a time with either adapter.
     `lldb-dap-NN`).
   - Windows: LLVM's installer (`C:\Program Files\LLVM\bin\lldb-dap.exe`).
 - For goose-dap: nothing more. It comes in goose-debugger's package, and
-  finds lldb-dap itself.
+  the plugin tells it which lldb-dap to start.
 
 ## Setting it up
 
@@ -61,14 +61,30 @@ options:
     `lldb-vscode`, then the newest `lldb-dap-NN`) and `/usr/lib/llvm-NN/bin`;
     on Windows PATH and `C:\Program Files\LLVM\bin`.
 
-  goose-dap looks for lldb-dap itself, on Windows only on PATH. When the
-  plugin finds one that goose-dap would not (LLVM's installer leaves its
-  `bin` off PATH unless asked), it passes it on as `GOOSE_DAP_LLDB_DAP`,
-  unless that or `LLDB_DAP` is already set.
-
   Under *Auto*, a path whose file name starts with `goose-dap` counts as
   goose-dap, and any other path as lldb-dap. The line below the field shows
   the adapter that will be used.
+- **lldb-dap path.** The lldb-dap to use, for *lldb-dap* (when the Adapter
+  path is empty) and for goose-dap to start. A file is used as it is,
+  whatever its name: `lldb-dap-19`, an lldb-dap you built, or a wrapper
+  script that sets something up and execs one. A directory, such as an LLVM
+  installed in a folder of its own (`/opt/llvm`, `/Users/me/llvm-19`) or
+  its `bin`, is searched for `lldb-dap`, then `lldb-vscode` (`.exe` on
+  Windows). A name without a slash is a command on PATH, and `~` is not
+  expanded. When it is empty, the plugin searches as above. When it is set but names nothing usable, the session fails
+  with that said, rather than another lldb-dap being used.
+
+  goose-dap starts lldb-dap itself, before the launch arguments arrive, and
+  its own search depends on its version: on Windows it looks only on PATH,
+  which LLVM's installer leaves alone unless asked, and older builds miss
+  the Command Line Tools on a Mac without Homebrew. So on every platform the
+  plugin starts goose-dap with `GOOSE_DAP_LLDB_DAP` set to its own choice:
+  the lldb-dap path when set; otherwise, when `GOOSE_DAP_LLDB_DAP` or
+  `LLDB_DAP` is already in the environment, nothing (goose-dap reads them);
+  otherwise what the search finds.
+
+  The line below the field shows the lldb-dap that will be used, and what
+  its `--version` says, so an old or wrong one shows before a session does.
 - **Stop on Goose runtime errors** (on by default). goose-dap stops at the
   Goose line that failed, with the runtime's message. With lldb-dap the
   plugin sets a breakpoint on the runtime's `gs_abort`: the stop is in
@@ -169,7 +185,8 @@ stopping on runtime errors, use the setting above.
   2026.2.5, goose-debugger 0.4.0, LLVM's lldb-dap reading the MSVC PDB),
   through goose-dap and lldb-dap alike; its IDE has not been driven by
   hand there. Plugin 0.4.0's goose-dap sessions need LLVM's `bin` on PATH
-  or `GOOSE_DAP_LLDB_DAP` set; later versions pass the lldb-dap they find.
+  or `GOOSE_DAP_LLDB_DAP` set; later versions pass the lldb-dap they find,
+  or the **lldb-dap path**.
   LLVM's lldb needs a Python installed for `goose_lldb.py`; without one,
   values show as their C.
 - **Breakpoint lines** are not checked against the line table while you set

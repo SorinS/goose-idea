@@ -92,6 +92,10 @@ A plain `goose` compiler has no debugger. To debug Goose programs, you need:
   - Linux: LLVM 16 or newer (`lldb-dap`, `lldb-vscode` or `lldb-dap-NN`,
     e.g. Ubuntu's `lldb-18`);
   - Windows: LLVM's installer (`C:\Program Files\LLVM\bin\lldb-dap.exe`).
+
+  The plugin looks for it in those places. If yours is elsewhere (LLVM in a
+  folder of its own, a build of your own, a wrapper script), set
+  **lldb-dap path** to it or to its LLVM directory.
 - **A C compiler**, since Debug builds the program natively with
   `goose build -g`: the Command Line Tools' clang on macOS, gcc or clang on
   Linux, MSVC (Visual Studio Build Tools) on Windows.
