@@ -26,7 +26,7 @@ Stepping goes one Goose line at a time with either adapter.
 
 - IntelliJ IDEA, GoLand or CLion 2026.2.
 - A Goose compiler that has `-g` (`goose build --debug-info`), as goose
-  does from v2026.7 on. The simplest is goose-debugger's release package for
+  does from v2026.5 on. The simplest is goose-debugger's release package for
   your platform (goose-debug v0.6.0, for macOS arm64, Linux x86-64 and
   Windows x64): unpack it anywhere and set
   its `bin/goose-debug` as the compiler in **Settings | Languages &
@@ -161,7 +161,7 @@ stopping on runtime errors, use the setting above.
 ## When something goes wrong
 
 - *"This Goose compiler cannot build for debugging"*: the compiler has no
-  `-g` (goose before v2026.7). Point the settings at goose v2026.7 or later,
+  `-g` (goose before v2026.5). Point the settings at goose v2026.5 or later,
   or at a goose-debug package's `bin/goose-debug`.
 - *"No debug adapter found"*: install lldb-dap, or set the adapter path.
 - *"goose build -g failed"*: the compiler's output is in the Run tool window.
