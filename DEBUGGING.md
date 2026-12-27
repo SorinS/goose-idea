@@ -25,9 +25,10 @@ Stepping goes one Goose line at a time with either adapter.
 ## What you need
 
 - IntelliJ IDEA, GoLand or CLion 2026.2.
-- A Goose compiler that has `-g` (`goose build --debug-info`). The simplest
-  is goose-debugger's release package for your platform (goose-debug v0.4.0,
-  for macOS arm64, Linux x86-64 and Windows x64): unpack it anywhere and set
+- A Goose compiler that has `-g` (`goose build --debug-info`), as goose
+  does from v2026.7 on. The simplest is goose-debugger's release package for
+  your platform (goose-debug v0.6.0, for macOS arm64, Linux x86-64 and
+  Windows x64): unpack it anywhere and set
   its `bin/goose-debug` as the compiler in **Settings | Languages &
   Frameworks | Goose**, with the standard library left empty. The package
   has its own standard library, and `goose-dap` beside the compiler. A
@@ -97,7 +98,7 @@ have your shell's PATH; to let *Auto* find goose-dap, link it somewhere the
 plugin looks:
 
 ```
-ln -s /path/to/goose-debug-v0.4.0-…/bin/goose-dap ~/.local/bin/goose-dap
+ln -s /path/to/goose-debug-v0.6.0-…/bin/goose-dap ~/.local/bin/goose-dap
 ```
 
 goose-dap resolves the link and finds its own files (`../lldb/goose_lldb.py`
@@ -160,7 +161,8 @@ stopping on runtime errors, use the setting above.
 ## When something goes wrong
 
 - *"This Goose compiler cannot build for debugging"*: the compiler has no
-  `-g`. Point the settings at a patched compiler.
+  `-g` (goose before v2026.7). Point the settings at goose v2026.7 or later,
+  or at a goose-debug package's `bin/goose-debug`.
 - *"No debug adapter found"*: install lldb-dap, or set the adapter path.
 - *"goose build -g failed"*: the compiler's output is in the Run tool window.
 - To see every DAP message, set the registry key `dap.message.trace.dir`
@@ -229,7 +231,7 @@ The session tests run only when they find what they need, and print why when
 they skip:
 
 With `SNAP` an unpacked goose-debugger package (for instance
-`~/Dev/Goose/goose-debugger.git/dist/goose-debug-v0.4.0-96bc6e2d-macos-arm64`):
+`~/Dev/Goose/goose-debugger.git/dist/goose-debug-v0.6.0-6a4acbf2-macos-arm64`):
 
 ```
 ./gradlew test \
